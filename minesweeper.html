@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Minesweeper</title>
-  <link rel="stylesheet" href="main.css">
+  <link rel="stylesheet" href="Build/main.css">
   <script src="header.js"></script>
 </head>
 <body>
@@ -17,11 +17,11 @@
   <div class="thing"></div>
   <div class="s">© <script>document.write(new Date().getFullYear())</script> Rays</div>
 
-  <script src="main.js"></script>
+  <script src="Build/main.js"></script>
   <script>
   var twich = "Mine"
   document.getElementById("switch").addEventListener("click", function(){
-  if(twich == "Mine") { twich = "Flag";this.innerHTML="<img src='build/flag.png'/>";} else { twich = "Mine";this.innerHTML="💣"}
+  if(twich == "Mine") { twich = "Flag";this.innerHTML="<img src='Build/flag.png'/>";} else { twich = "Mine";this.innerHTML="💣"}
   console.log(twich)
   })
 
