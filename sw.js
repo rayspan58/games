@@ -1,37 +1,28 @@
-const USER = 'rayspan58';
-const REPO = 'games';
-const BRANCH = 'main';
-const CACHE_NAME = 'offline-app-v2';
-
-// Bepaal automatisch het basispad (bijv. '/jouw-repo-naam/' of '/')
-const BASE_PATH = self.location.pathname.replace('sw.js', '');
+const CACHE_NAME = 'rayspan-games-auto-v1';
+const API_URL = 'https://github.com';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    fetch(`https://github.com{USER}/${REPO}/git/trees/${BRANCH}?recursive=1`)
+    fetch(API_URL)
       .then((res) => res.json())
       .then((data) => {
-        const urlsToCache = [BASE_PATH, `${BASE_PATH}index.html`];
+        const filesToCache = ['/games/', '/games/index.html'];
 
         if (data && data.tree) {
           data.tree.forEach((item) => {
-            // Sla alleen relevante webbestanden op en negeer README.md of verborgen bestanden
             if (
               item.type === 'blob' &&
               !item.path.startsWith('.') &&
               !item.path.endsWith('.md') &&
               item.path !== 'sw.js'
             ) {
-              urlsToCache.push(`${BASE_PATH}${item.path}`);
+              filesToCache.push(`/games/${item.path}`);
             }
           });
         }
 
         return caches.open(CACHE_NAME).then((cache) => {
-          // Cache elk bestand afzonderlijk zodat 1 fout niet alles blokkeert
-          return Promise.allSettled(
-            urlsToCache.map((url) => cache.add(url))
-          );
+          return Promise.allSettled(filesToCache.map((url) => cache.add(url)));
         });
       })
       .then(() => self.skipWaiting())
@@ -41,9 +32,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(
-        keys.map((key) => (key !== CACHE_NAME ? caches.delete(key) : null))
-      )
+      Promise.all(keys.map((key) => (key !== CACHE_NAME ? caches.delete(key) : null)))
     ).then(() => self.clients.claim())
   );
 });
@@ -57,17 +46,22 @@ self.addEventListener('fetch', (event) => {
         return cachedResponse;
       }
 
-      // Als het nog niet in de cache zit, haal het op en sla het alsnog op
-      return fetch(event.request).then((networkResponse) => {
-        if (!networkResponse || networkResponse.status !== 200) {
+      return fetch(event.request)
+        .then((networkResponse) => {
+          if (!networkResponse || networkResponse.status !== 200) {
+            return networkResponse;
+          }
+          const responseClone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(event.request, responseClone);
+          });
           return networkResponse;
-        }
-        const responseClone = networkResponse.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, responseClone);
+        })
+        .catch(() => {
+          if (event.request.mode === 'navigate') {
+            return caches.match('/games/index.html');
+          }
         });
-        return networkResponse;
-      });
     })
   );
 });
