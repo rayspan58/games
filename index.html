@@ -130,9 +130,15 @@
         </button>
     </div>
 <script>
-    if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('./sw.js');
-       }
+<script>
+  if ('serviceWorker' in navigator) {
+    // Vervang 'jouw-repo-naam' door de exacte naam van je repository
+    navigator.serviceWorker.register('/games/sw.js')
+      .then(() => console.log('Service Worker actief en build-map gecached!'))
+      .catch((err) => console.error('Service Worker fout:', err));
+  }
+</script>
+
 </script>
 </body>
 
