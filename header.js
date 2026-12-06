@@ -1,0 +1,132 @@
+(function() {
+  function initGameHeader() {
+    if (document.querySelector('header.ray-header')) return;
+
+    const header   = document.createElement("header");
+    const level    = document.createElement("level");
+	const svg = document.getElementById('svg')
+    const titleEl  = document.createElement("span");
+    const rightBox = document.createElement("div");
+    const time     = document.createElement("time");
+    const clockBox = document.createElement("span");
+    const headerColor = "#888888"; // Kies hier #cccccc (lichtgrijs) of #ffffff (wit)
+
+    header.className = "ray-header";
+    header.style.cssText = `
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 8px 16px;
+  border-bottom: 1px solid #4a4a4a;
+  color: ${headerColor} !important;
+  font-family: sans-serif;
+  font-size: 15px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+gap:0;
+`;
+
+level.style.cssText = `
+  color: ${headerColor} !important;
+`;
+titleEl.style.cssText = `
+  position: absolute !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: auto !important;
+  max-width: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-weight: 500 !important;
+  white-space: nowrap !important;
+  color: ${headerColor} !important;
+`;
+
+rightBox.style.cssText = `
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: ${headerColor} !important;
+`;
+
+    time.style.cssText     = `color:${headerColor} !important;`;
+    clockBox.style.cssText = `display:flex; align-items:center; color:${headerColor} !important;`;
+    // Maak een functie waarmee elk spel een eigen <select> in het midden kan zetten
+
+    // Zet de paginatitel in het midden
+    titleEl.textContent = document.title || "";
+
+    // Analoge klok SVG
+    clockBox.innerHTML = `
+      <svg width="32" height="32" viewBox="0 0 18 18" aria-label="Analoge klok">
+        <circle cx="9" cy="9" r="8" fill="none" stroke="currentColor" stroke-width="1.2" />
+        <line x1="9" y1="2" x2="9" y2="3.3" stroke="currentColor" stroke-width="1" stroke-linecap="round" />
+        <line x1="16" y1="9" x2="14.7" y2="9" stroke="currentColor" stroke-width="1" stroke-linecap="round" />
+        <line x1="9" y1="16" x2="9" y2="14.7" stroke="currentColor" stroke-width="1" stroke-linecap="round" />
+        <line x1="2" y1="9" x2="3.3" y2="9" stroke="currentColor" stroke-width="1" stroke-linecap="round" />
+        <line id="hour-hand" x1="9" y1="9" x2="9" y2="5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+        <line id="minute-hand" x1="9" y1="9" x2="9" y2="3.4" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" />
+        <circle cx="9" cy="9" r="0.9" fill="currentColor" />
+      </svg>
+    `;
+
+    rightBox.append(time);
+    rightBox.append(clockBox);
+    header.append(level);
+    header.append(titleEl);
+    header.append(rightBox);
+    document.body.prepend(header);
+	const im = `<div style="display: inline-flex; align-items: center; gap: 8px;">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16 1.5 L5 13.5 H12 L8 22.5 L19 10.5 H12 Z"></path>
+  </svg>
+  <span class="svg" style="margin-left:-5px;"></span>
+</div>`;
+
+	 // Batterijstatus veilig ophalen (crashing in HopWeb voorkomen)
+    if (typeof navigator.getBattery === "function") {
+      navigator.getBattery().then((battery) => {
+        function updateLevelInfo() {
+          level.innerHTML = im;
+		  document.querySelector('.svg').innerHTML = `${Math.round(battery.level * 100)}%`;
+        }
+        updateLevelInfo();
+        battery.addEventListener("levelchange", updateLevelInfo);
+      }).catch(() => {});
+    } else {
+          level.innerHTML = im;
+		  document.querySelector('.svg').innerHTML = 'Level';
+    }
+
+    // Vloeiende analoge klok animatie
+    const hourHand   = clockBox.querySelector('#hour-hand');
+    const minuteHand = clockBox.querySelector('#minute-hand');
+
+
+    function updateSmoothClock() {
+      const now     = new Date();
+      const ms      = now.getMilliseconds();
+      const seconds = now.getSeconds() + (ms / 1000);
+      const minutes = now.getMinutes() + (seconds / 60);
+      const hours   = (now.getHours() % 12) + (minutes / 60);
+
+      hourHand.setAttribute('transform', `rotate(${hours * 30} 9 9)`);
+      minuteHand.setAttribute('transform', `rotate(${minutes * 6} 9 9)`);
+
+
+      requestAnimationFrame(updateSmoothClock);
+    }
+
+    requestAnimationFrame(updateSmoothClock);
+  }
+
+  if (document.body) {
+    initGameHeader();
+  } else {
+    window.addEventListener('DOMContentLoaded', initGameHeader);
+  }
+})();

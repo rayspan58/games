@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="nl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="favicon.jpg">
+
+    <title>Sudoku</title>
+    <script src="header.js"></script>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #333333;
+            color: #e0e0e0;
+            gap: 16px;
+            
+        }
+
+        /* Bedieningsbalk bovenaan */
+        .controls {
+            display: flex;
+            gap: 10px;
+            width: min(90vw, 450px);
+            margin-top: auto;
+        }
+
+        select,
+        .new-game-btn {
+            padding: 10px 14px;
+            font-size: 1rem;
+            font-weight: 600;
+            border: 2px solid #333;
+            border-radius: 6px;
+            background-color: #1e1e1e;
+            color: #e0e0e0;
+            cursor: pointer;
+        }
+
+        .new-game-btn {
+            flex: 1;
+            background-color: #2e7d32;
+            color: #fff;
+            border-color: #388e3c;
+            transition: background-color 0.15s;
+        }
+
+        .new-game-btn:hover {
+            background-color: #388e3c;
+        }
+
+        /* Het 9x9 CSS Grid */
+        .sudoku-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            width: min(90vw, 450px);
+            aspect-ratio: 1 / 1;
+            border: 3px solid #999;
+            background-color: #3a3a3a;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+            transition: border-color 0.3s;
+        }
+
+        .sudoku-grid.solved {
+            border-color: #4caf50;
+        }
+
+        /* De individuele vakjes */
+        .cell {
+            width: 100%;
+            height: 100%;
+            border: .5px solid #666;
+            background-color: #3a3a3a;
+            text-align: center;
+            font-size: clamp(1.2rem, 4vw, 1.8rem);
+            font-weight: bold;
+            color: rgba(255, 255, 255, 0.75);
+            outline: none;
+            box-sizing: border-box;
+            caret-color: transparent;
+            cursor: pointer;
+            transition: background-color 0.15s;
+            user-select: none;
+        }
+
+        .cell:focus {
+            background-color: #263238;
+        }
+
+        /* Vaste startcijfers */
+        .cell[readonly] {
+            background-color: #3a3a3a;
+            color: rgba(255, 255, 255, 0.75);
+            cursor: default;
+        }
+
+        /* Validatiefout */
+        .cell.error {
+            background-color: #4a151b;
+            color: #ff8a80;
+        }
+
+        /* Markeer alle gelijke cijfers */
+        .cell.highlight {
+            background-color: rgba(46, 125, 50, 0.5);
+        }
+
+        .cell.error.highlight {
+            background-color: #6e1c26;
+        }
+
+        /* Dikke randen voor de 3x3 blokken */
+        .cell:nth-child(3n) {
+            border-right: 3px solid #999;
+        }
+
+        .cell:nth-child(9n) {
+            border-right: none;
+        }
+
+        .cell:nth-child(n+19):nth-child(-n+27),
+        .cell:nth-child(n+46):nth-child(-n+54) {
+            border-bottom: 3px solid #999;
+        }
+
+        /* Number First Cijferbalk */
+        .number-pad {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 6px;
+            width: min(90vw, 450px);
+            margin-bottom: auto;
+        }
+
+        .num-btn {
+            aspect-ratio: 1 / 1.1;
+            font-size: clamp(1rem, 3.5vw, 1.4rem);
+            font-weight: bold;
+            border: 2px solid #333;
+            border-radius: 6px;
+            background-color: #1e1e1e;
+            color: #e0e0e0;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .num-btn:hover:not(:disabled) {
+            background-color: #2a2a2a;
+            border-color: #2e7d32;
+        }
+
+        .num-btn.active {
+            color: #fff;
+            border-color: #2e7d32;
+            transform: translateY(-2px);
+        }
+
+        .num-btn:disabled {
+            opacity: 0.25;
+            cursor: default;
+            border-color: #222;
+            transform: none;
+        }
+
+        .s {
+            position: fixed;
+            bottom: 40px;
+            left: -30px;
+            font-size: 14px;
+            color: #888;
+            transform: rotate(-90deg);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="controls">
+        <select id="difficulty" aria-label="Moeilijkheidsgraad">
+            <option value="32">Makkelijk</option>
+            <option value="44" selected>Gemiddeld</option>
+            <option value="52">Moeilijk</option>
+        </select>
+        <button type="button" id="new-game" class="new-game-btn">Nieuwe Puzzel</button>
+    </div>
+
+    <div id="board" class="sudoku-grid" role="grid" aria-label="Sudoku speelbord"></div>
+    <div id="numpad" class="number-pad" role="group" aria-label="Cijferkeuze"></div>
+    <p class="s">© <script>
+            document.write(new Date().getFullYear())
+        </script> Rays</p>
+    <script>
+        const board = document.getElementById('board');
+        const numpad = document.getElementById('numpad');
+        const difficultySelect = document.getElementById('difficulty');
+        const newGameBtn = document.getElementById('new-game');
+        let selectedNumber = null;
+
+        // --- 1. SYMMETRISCHE SUDOKU GENERATOR ---
+        function generateSudoku(targetEmptyCells) {
+            const grid = Array(81).fill(0);
+
+            function isSafe(boardArr, index, num) {
+                const row = Math.floor(index / 9);
+                const col = index % 9;
+                const boxRow = Math.floor(row / 3) * 3;
+                const boxCol = Math.floor(col / 3) * 3;
+
+                for (let i = 0; i < 9; i++) {
+                    if (boardArr[row * 9 + i] === num) return false;
+                    if (boardArr[i * 9 + col] === num) return false;
+                    const bIndex = (boxRow + Math.floor(i / 3)) * 9 + (boxCol + (i % 3));
+                    if (boardArr[bIndex] === num) return false;
+                }
+                return true;
+            }
+
+            // Stap A: Vul een volledig geldig bord
+            function fillBoard(index = 0) {
+                if (index === 81) return true;
+                const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => Math.random() - 0.5);
+
+                for (const num of numbers) {
+                    if (isSafe(grid, index, num)) {
+                        grid[index] = num;
+                        if (fillBoard(index + 1)) return true;
+                        grid[index] = 0;
+                    }
+                }
+                return false;
+            }
+
+            // Stap B: Tel het aantal mogelijke oplossingen (stopt direct bij 2)
+            function countSolutions(boardArr) {
+                let count = 0;
+
+                function solve() {
+                    if (count > 1) return;
+                    const emptyIdx = boardArr.indexOf(0);
+                    if (emptyIdx === -1) {
+                        count++;
+                        return;
+                    }
+
+                    for (let num = 1; num <= 9; num++) {
+                        if (isSafe(boardArr, emptyIdx, num)) {
+                            boardArr[emptyIdx] = num;
+                            solve();
+                            boardArr[emptyIdx] = 0;
+                        }
+                    }
+                }
+
+                solve();
+                return count;
+            }
+
+            fillBoard();
+            // Controleert of het bord puur met menselijke basislogica (zonder gokken) op te lossen is
+            function canSolveLogically(boardArr) {
+                const copy = [...boardArr];
+                let progress = true;
+
+                while (progress) {
+                    progress = false;
+
+                    // 1. Naked Singles: vakjes waar nog maar 1 cijfer in past
+                    for (let i = 0; i < 81; i++) {
+                        if (copy[i] !== 0) continue;
+                        const possible = [];
+                        for (let num = 1; num <= 9; num++) {
+                            if (isSafe(copy, i, num)) possible.push(num);
+                        }
+                        if (possible.length === 0) return false;
+                        if (possible.length === 1) {
+                            copy[i] = possible[0];
+                            progress = true;
+                        }
+                    }
+
+                    // 2. Hidden Singles: een cijfer dat in een rij, kolom of blok maar op 1 plek past
+                    for (let unit = 0; unit < 9; unit++) {
+                        for (let num = 1; num <= 9; num++) {
+                            const rowCells = [],
+                                colCells = [],
+                                boxCells = [];
+                            const boxRow = Math.floor(unit / 3) * 3;
+                            const boxCol = (unit % 3) * 3;
+
+                            for (let k = 0; k < 9; k++) {
+                                const rIdx = unit * 9 + k;
+                                const cIdx = k * 9 + unit;
+                                const bIdx = (boxRow + Math.floor(k / 3)) * 9 + (boxCol + (k % 3));
+
+                                if (copy[rIdx] === 0 && isSafe(copy, rIdx, num)) rowCells.push(rIdx);
+                                if (copy[cIdx] === 0 && isSafe(copy, cIdx, num)) colCells.push(cIdx);
+                                if (copy[bIdx] === 0 && isSafe(copy, bIdx, num)) boxCells.push(bIdx);
+                            }
+
+                            if (rowCells.length === 1) {
+                                copy[rowCells[0]] = num;
+                                progress = true;
+                            }
+                            if (colCells.length === 1) {
+                                copy[colCells[0]] = num;
+                                progress = true;
+                            }
+                            if (boxCells.length === 1) {
+                                copy[boxCells[0]] = num;
+                                progress = true;
+                            }
+                        }
+                    }
+                }
+
+                // Opgelost als er geen lege vakjes (0) meer over zijn
+                return !copy.includes(0);
+            }
+
+            // Stap C: Verwijder vakjes in 180-graden spiegelbeeld (index 0 t/m 40)
+            const halfPositions = Array.from({
+                length: 41
+            }, (_, i) => i).sort(() => Math.random() - 0.5);
+            let removed = 0;
+
+            for (const pos of halfPositions) {
+                if (removed >= targetEmptyCells) break;
+
+                const mirrorPos = 80 - pos;
+                const backup1 = grid[pos];
+                const backup2 = grid[mirrorPos];
+
+                grid[pos] = 0;
+                grid[mirrorPos] = 0;
+                if (countSolutions([...grid]) !== 1 || !canSolveLogically(grid)) {
+                    grid[pos] = backup1;
+                    grid[mirrorPos] = backup2;
+
+                } else {
+                    // Tel 1 vakje als het het exacte midden (40) is, anders 2
+                    removed += (pos === mirrorPos) ? 1 : 2;
+                }
+            }
+
+            return grid;
+        }
+
+        // --- 2. BORD OPBOUWEN & STARTEN ---
+        function startNewGame() {
+            board.innerHTML = '';
+            board.classList.remove('solved');
+            const emptyCount = parseInt(difficultySelect.value, 10);
+            const puzzle = generateSudoku(emptyCount);
+
+            puzzle.forEach((value, index) => {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.inputMode = selectedNumber !== null ? 'none' : 'numeric';
+                input.maxLength = 1;
+                input.className = 'cell';
+                input.dataset.index = index;
+                input.setAttribute('role', 'gridcell');
+
+                if (value !== 0) {
+                    input.value = value;
+                    input.readOnly = true;
+                }
+
+                input.addEventListener('focus', () => {
+                    if (selectedNumber !== null) {
+                        input.blur();
+                    }
+                });
+
+                input.addEventListener('click', () => {
+                    if (selectedNumber !== null) {
+                        input.blur();
+                        if (!input.readOnly) {
+                            if (selectedNumber === 'X') {
+                                input.value = '';
+                            } else {
+                                input.value = (input.value === selectedNumber) ? '' : selectedNumber;
+                            }
+                            validateBoard();
+                            updateNumberPad();
+                        }
+                    }
+                    // Alleen markeren als het spel nog niet gewonnen is
+                    if (!board.classList.contains('solved')) {
+                        highlightSameNumbers(input.value || (selectedNumber === 'X' ? null : selectedNumber));
+                    }
+                });
+
+                input.addEventListener('input', (e) => {
+                    e.target.value = e.target.value.replace(/[^1-9]/g, '');
+                    validateBoard();
+                    updateNumberPad();
+                    // Alleen markeren als het spel nog niet gewonnen is
+                    if (!board.classList.contains('solved')) {
+                        highlightSameNumbers(e.target.value);
+                    }
+                });
+
+
+                input.addEventListener('keydown', (e) => handleNavigation(e, index));
+
+                board.appendChild(input);
+            });
+
+            updateNumberPad();
+            highlightSameNumbers(selectedNumber === 'X' ? null : selectedNumber);
+        }
+
+        // --- 3. NUMBER FIRST KNOPPENBALK ---
+        const buttons = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+        buttons.forEach(num => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'num-btn';
+            btn.dataset.num = num;
+            btn.textContent = num === 'X' ? '⌫' : num;
+
+            btn.addEventListener('click', () => {
+                if (btn.disabled) return;
+                const cells = document.querySelectorAll('.cell');
+
+                if (selectedNumber === num) {
+                    selectedNumber = null;
+                    btn.classList.remove('active');
+                    cells.forEach(c => c.inputMode = 'numeric');
+                    highlightSameNumbers(null);
+                } else {
+                    document.querySelectorAll('.num-btn').forEach(b => b.classList.remove('active'));
+                    selectedNumber = num;
+                    btn.classList.add('active');
+                    cells.forEach(c => c.inputMode = 'none');
+                    highlightSameNumbers(num === 'X' ? null : num);
+                }
+            });
+
+            numpad.appendChild(btn);
+        });
+
+        // --- 4. VALIDATIE, TELLEN & NAVIGATIE ---
+        function validateBoard() {
+            const cells = Array.from(document.querySelectorAll('.cell'));
+            cells.forEach(c => c.classList.remove('error'));
+
+            for (let i = 0; i < 81; i++) {
+                const val = cells[i].value;
+                if (!val) continue;
+
+                const row1 = Math.floor(i / 9);
+                const col1 = i % 9;
+                const box1 = Math.floor(row1 / 3) * 3 + Math.floor(col1 / 3);
+
+                for (let j = i + 1; j < 81; j++) {
+                    if (cells[j].value !== val) continue;
+
+                    const row2 = Math.floor(j / 9);
+                    const col2 = j % 9;
+                    const box2 = Math.floor(row2 / 3) * 3 + Math.floor(col2 / 3);
+
+                    if (row1 === row2 || col1 === col2 || box1 === box2) {
+                        cells[i].classList.add('error');
+                        cells[j].classList.add('error');
+                    }
+                }
+            }
+        }
+
+        function updateNumberPad() {
+            const cells = Array.from(document.querySelectorAll('.cell'));
+            const counts = {
+                '1': 0,
+                '2': 0,
+                '3': 0,
+                '4': 0,
+                '5': 0,
+                '6': 0,
+                '7': 0,
+                '8': 0,
+                '9': 0
+            };
+
+            cells.forEach(cell => {
+                if (cell.value && !cell.classList.contains('error')) {
+                    counts[cell.value]++;
+                }
+            });
+
+            let completedDigits = 0;
+
+            document.querySelectorAll('.num-btn').forEach(btn => {
+                const num = btn.dataset.num;
+                if (num === 'X') return;
+
+                if (counts[num] >= 9) {
+                    completedDigits++;
+                    btn.disabled = true;
+
+                    // Was dit cijfer actief geselecteerd? Deselecteer en verwijder highlights direct
+                    if (selectedNumber === num) {
+                        selectedNumber = null;
+                        btn.classList.remove('active');
+                        cells.forEach(c => c.inputMode = 'numeric');
+                        highlightSameNumbers(null);
+                    }
+                } else {
+                    btn.disabled = false;
+                }
+            });
+
+            if (completedDigits === 9) {
+                board.classList.add('solved');
+                highlightSameNumbers(null);
+                document.activeElement?.blur();
+            } else {
+                board.classList.remove('solved');
+            }
+        }
+
+        function highlightSameNumbers(targetVal) {
+            const cells = document.querySelectorAll('.cell');
+
+            // Controleer of dit cijfer al compleet (disabled) is
+            const targetBtn = targetVal ? document.querySelector(`.num-btn[data-num="${targetVal}"]`) : null;
+            const isComplete = targetBtn && targetBtn.disabled;
+
+            cells.forEach(cell => {
+                if (targetVal && !isComplete && cell.value === targetVal) {
+                    cell.classList.add('highlight');
+                } else {
+                    cell.classList.remove('highlight');
+                }
+            });
+        }
+
+
+        function handleNavigation(e, index) {
+            const cells = document.querySelectorAll('.cell');
+            let targetIndex = null;
+
+            if (e.key === 'ArrowRight' && index % 9 < 8) targetIndex = index + 1;
+            if (e.key === 'ArrowLeft' && index % 9 > 0) targetIndex = index - 1;
+            if (e.key === 'ArrowDown' && index < 72) targetIndex = index + 9;
+            if (e.key === 'ArrowUp' && index >= 9) targetIndex = index - 9;
+
+            if (targetIndex !== null) {
+                e.preventDefault();
+                cells[targetIndex].focus();
+                highlightSameNumbers(cells[targetIndex].value || selectedNumber);
+            }
+        }
+
+        newGameBtn.addEventListener('click', startNewGame);
+        difficultySelect.addEventListener('change', startNewGame);
+        startNewGame();
+       if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js');
+       }
+</script>
+
+</body>
+
+</html>
