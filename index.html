@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="nl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spelletjes Startpagina</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #333333;
+            color: #cccccc;
+            height: 100vh;
+            height: 100dvh;
+            /* Zorgt ervoor dat mobiele browserbalken netjes worden meegerekend */
+            display: flex;
+            padding: 12px;
+        }
+
+        .grid-container {
+            display: grid;
+            width: 100%;
+            height: 100%;
+            gap: 12px;
+            /* Standaard (Portrait): 3 kolommen, 5 rijen */
+            grid-template-columns: repeat(3, 1fr);
+            margin: auto;
+        }
+
+        .game-btn {
+            background-color: #3a3a3a;
+            color: #888;
+            border: 2px solid #2e2e38;
+            border-radius: 12px;
+            font-size: clamp(1rem, 2.5vw, 1.5rem);
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .game-btn:hover {
+            background-color: #2a2a35;
+            border-color: #4f46e5;
+            transform: translateY(-2px);
+        }
+
+        .game-btn:active {
+            transform: scale(0.96);
+            background-color: #4f46e5;
+        }
+
+        .icon {
+            font-size: clamp(1.5rem, 4vw, 2.5rem);
+            filter: grayscale(100);
+            color: #333;
+            min-height: 40px;
+        }
+
+        img {
+
+            max-height: 40px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="grid-container">
+        <button class="game-btn" onclick="location.href='sudoku.html'">
+            <span class="icon"><img src="build/sudoku.png" /></span>
+            <span>Sudoku</span>
+        </button>
+        <button class="game-btn" onclick="location.href='yahtzee.html'">
+            <span class="icon">?<img src="build/yahtzee.png" /></span>
+            <span>Yahtzee</span>
+        </button>
+        <button class="game-btn" onclick="location.href='binairo.html'">
+            <span class="icon">⚫</span>
+            <span>Binairo</span>
+        </button>
+        <button class="game-btn" onclick="location.href='tectonic.html'">
+            <span class="icon"><img src="build/tectonic.png" /></span>
+            <span>Tectonic</span>
+        </button>
+        <button class="game-btn" onclick="location.href='tic-tac-toe.html'">
+            <span class="icon">❌</span>
+            <span>Tic Tac Toe</span>
+        </button>
+        <button class="game-btn" onclick="location.href='memory.html'">
+            <span class="icon">❓</span>
+            <span>Memory</span>
+        </button>
+        <button class="game-btn" onclick="location.href='solitair.html'">
+            <span class="icon">♥️</span>
+            <span>Solitair</span>
+        </button>
+        <button class="game-btn" onclick="location.href='freecel.html'">
+            <span class="icon">♠️️</span>
+            <span>Freecel</span>
+        </button>
+        <button class="game-btn" onclick="location.href='spider.html'">
+            <span class="icon">🕸️</span>
+            <span>Spider</span>
+        </button>
+        <button class="game-btn" onclick="location.href='minesweeper.html'">
+            <span class="icon"><img src="build/mine.png" /></span>
+            <span>Minesweeper</span>
+        </button>
+        <button class="game-btn" onclick="location.href='slider.html'">
+            <span class="icon"><img src="build/slider.png" /></span>
+            <span>Slider</span>
+        </button>
+        <button class="game-btn" onclick="location.href='hangman.html'">
+            <span class="icon"><img src="build/hangman.png" /></span>
+            <span>Hangman</span>
+        </button>
+    </div>
+
+</body>
+
+</html>

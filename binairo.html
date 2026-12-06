@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <script src="header.js"></script>
+  <title>Binairo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: manipulation;
+      outline: none;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #333333;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      height: 100dvh;
+      padding: 10px 16px 14px 16px;
+      overflow: hidden;
+    }
+    #grid {
+      display: grid;
+      gap: 1px;
+      background-color: #555555;
+      border: 2px solid #ffffff;
+      margin: auto 0;
+      width: min(88vw, calc(100dvh - 140px));
+      height: min(88vw, calc(100dvh - 140px));
+    }
+    .cell {
+      background-color: #3a3a3a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(16px, 4.2vmin, 32px);
+      font-weight: 400;
+      color: #ffffff;
+      cursor: pointer;
+    }
+    .cell.fixed {
+      background-color: #3a3a3a;
+      color: #ffffff;
+      font-weight: 400;
+      cursor: default;
+    }
+    .cell.error { background-color: #6e2b2b !important; color: #ffffff !important; }
+    .cell.hinted { background-color: #2b5438 !important; color: #ffffff !important; }
+    .bottom-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 16px;
+      align-items: center;
+    }
+	select, button {
+      background: none;
+      border: none;
+      color: #ffffff;
+      font-size: 17px;
+      font-family: inherit;
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+    button:active { opacity: 0.6; }
+    
+    #message {
+      font-size: 18px;
+      color: goldenrod;
+      text-align: center;
+      min-height: 44px;
+      max-width: 90vw;
+      margin-bottom: auto;
+    }
+    .footer {
+      position: fixed;
+      left: 16px;
+      bottom: 24px;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: 12px;
+      color: #777777;
+      letter-spacing: 0.5px;
+    }
+
+	time,level {    
+	  margin-top:-5px;
+	}
+	time {float:right;}
+  </style>
+</head>
+<body data-has-levels="true">
+  <div id="grid"></div>
+    <div id="message"></div>
+  <div class="bottom-area">
+    <div class="toolbar">
+      <button onclick="newGame()">New</button>
+      <button onclick="resetBoard()">Reset</button>
+      <button onclick="giveHint()">Hint</button>
+      <button onclick="checkWin()">Check</button>
+    </div>
+
+  </div>
+
+  <div class="footer">© <script>document.write(new Date().getFullYear())</script> Rays</div>
+ <script>
+// @ts-nocheck
+document.onselectstart = function() { return false; };
+var size = 6, initialBoard = [], board = [], cellElements = [];
+
+function getVal(arr, i) { return arr.slice(i, i + 1).pop(); }
+function setVal(arr, i, v) { arr.splice(i, 1, v); }
+
+function newGame() {
+  const selectEl = document.querySelector("select");
+  if (selectEl && selectEl.value) {
+      if(selectEl.value=="easy")size = 8;
+      if(selectEl.value=="medium")size = 10;
+      if(selectEl.value=="hard")size = 12;
+  }
+
+  var solved = generateBoard(size);
+  initialBoard = makeLogicalPuzzle(solved, size);
+  renderBoard();
+}
+document.addEventListener("change", (e) => {
+    if (e.target && e.target.matches("header.ray-header select")) {
+        newGame();
+    }
+});
+
+            
+function resetBoard() { renderBoard(); }
+
+function generateBoard(n) {
+  var rows = [];
+  function build(cur, z, o) {
+    if (cur.length === n) { rows.push(cur); return; }
+    var l = cur.length;
+    if (z < n / 2 && !(l >= 2 && getVal(cur, l - 1) === 0 && getVal(cur, l - 2) === 0)) build(cur.concat(0), z + 1, o);
+    if (o < n / 2 && !(l >= 2 && getVal(cur, l - 1) === 1 && getVal(cur, l - 2) === 1)) build(cur.concat(1), z, o + 1);
+  }
+  build([], 0, 0);
+  for (var i = rows.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), t = getVal(rows, i);
+    setVal(rows, i, getVal(rows, j)); setVal(rows, j, t);
+  }
+  var grid = [], used = {};
+  function solve(rIdx) {
+    if (rIdx === n) {
+      var cols = {};
+      for (var c = 0; c < n; c++) {
+        var s = '';
+        for (var r = 0; r < n; r++) s += getVal(getVal(grid, r), c);
+        if (cols[s]) return false;
+        cols[s] = true;
+      }
+      return true;
+    }
+    for (var i = 0; i < rows.length; i++) {
+      var cand = getVal(rows, i), key = cand.join('');
+      if (used[key]) continue;
+      var ok = true;
+      for (var c = 0; c < n; c++) {
+        var v = getVal(cand, c);
+        if (rIdx >= 2 && getVal(getVal(grid, rIdx - 1), c) === v && getVal(getVal(grid, rIdx - 2), c) === v) { ok = false; break; }
+        var cnt = v === 1 ? 1 : 0;
+        for (var r = 0; r < rIdx; r++) if (getVal(getVal(grid, r), c) === 1) cnt++;
+        if (cnt > n / 2 || (rIdx + 1 - cnt) > n / 2) { ok = false; break; }
+      }
+      if (ok) { grid.push(cand); used[key] = true; if (solve(rIdx + 1)) return true; grid.pop(); delete used[key]; }
+    }
+    return false;
+  }
+  solve(0);
+  return grid;
+}
+
+function findLogicalStep(b, n) {
+  for (var r = 0; r < n; r++) {
+    for (var c = 0; c < n; c++) {
+      if (getVal(getVal(b, r), c) !== null) continue;
+      for (var v = 0; v <= 1; v++) {
+        var opp = 1 - v;
+        if (c >= 2 && getVal(getVal(b, r), c - 1) === v && getVal(getVal(b, r), c - 2) === v) return {r: r, c: c, val: opp, reason: 'Max two of the same next to each other.'};
+        if (c <= n - 3 && getVal(getVal(b, r), c + 1) === v && getVal(getVal(b, r), c + 2) === v) return {r: r, c: c, val: opp, reason: 'Max two of the same next to each other.'};
+        if (c >= 1 && c <= n - 2 && getVal(getVal(b, r), c - 1) === v && getVal(getVal(b, r), c + 1) === v) return {r: r, c: c, val: opp, reason: 'Between two of the same.'};
+        if (r >= 2 && getVal(getVal(b, r - 1), c) === v && getVal(getVal(b, r - 2), c) === v) return {r: r, c: c, val: opp, reason: 'Max two of the same vertical.'};
+        if (r <= n - 3 && getVal(getVal(b, r + 1), c) === v && getVal(getVal(b, r + 2), c) === v) return {r: r, c: c, val: opp, reason: 'Max two of the same vertical.'};
+        if (r >= 1 && r <= n - 2 && getVal(getVal(b, r - 1), c) === v && getVal(getVal(b, r + 1), c) === v) return {r: r, c: c, val: opp, reason: 'Between two of the same.'};
+      }
+    }
+  }
+  for (var i = 0; i < n; i++) {
+    var r0 = 0, r1 = 0, c0 = 0, c1 = 0;
+    for (var j = 0; j < n; j++) {
+      if (getVal(getVal(b, i), j) === 0) r0++; if (getVal(getVal(b, i), j) === 1) r1++;
+      if (getVal(getVal(b, j), i) === 0) c0++; if (getVal(getVal(b, j), i) === 1) c1++;
+    }
+    for (var j = 0; j < n; j++) {
+      if (getVal(getVal(b, i), j) === null && (r0 === n / 2 || r1 === n / 2)) return {r: i, c: j, val: r0 === n / 2 ? 1 : 0, reason: 'Row ' + (i + 1) + ' already has ' + (n / 2) + ' the same numbers.'};
+      if (getVal(getVal(b, j), i) === null && (c0 === n / 2 || c1 === n / 2)) return {r: j, c: i, val: c0 === n / 2 ? 1 : 0, reason: 'Col ' + (i + 1) + ' already has ' + (n / 2) + ' the same numbers.'};
+    }
+  }
+  // 3. Unieke rij/kolom regel: als een rij bijna vol is en anders gelijk wordt aan een volle rij
+  for (var i = 0; i < n; i++) {
+    var emptyCols = [];
+    for (var c = 0; c < n; c++) if (getVal(getVal(b, i), c) === null) emptyCols.push(c);
+    if (emptyCols.length === 2) {
+      for (var k = 0; k < n; k++) {
+        if (k === i) continue;
+        var full = true, same = true;
+        for (var c = 0; c < n; c++) {
+          var kv = getVal(getVal(b, k), c), iv = getVal(getVal(b, i), c);
+          if (kv === null) { full = false; break; }
+          if (iv !== null && iv !== kv) { same = false; break; }
+        }
+        if (full && same) {
+          var cA = getVal(emptyCols, 0), vA = getVal(getVal(b, k), cA);
+          return {r: i, c: cA, val: 1 - vA, reason: 'Row ' + (i + 1) + ' may not be the same as row ' + (k + 1) + '.'};
+        }
+      }
+    }
+    var emptyRows = [];
+    for (var r = 0; r < n; r++) if (getVal(getVal(b, r), i) === null) emptyRows.push(r);
+    if (emptyRows.length === 2) {
+      for (var k = 0; k < n; k++) {
+        if (k === i) continue;
+        var full = true, same = true;
+        for (var r = 0; r < n; r++) {
+          var kv = getVal(getVal(b, r), k), iv = getVal(getVal(b, r), i);
+          if (kv === null) { full = false; break; }
+          if (iv !== null && iv !== kv) { same = false; break; }
+        }
+        if (full && same) {
+          var rA = getVal(emptyRows, 0), vA = getVal(getVal(b, rA), k);
+          return {r: rA, c: i, val: 1 - vA, reason: 'Col ' + (i + 1) + ' may not be the same as col ' + (k + 1) + '.'};
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function canSolveLogically(puzzle, n) {
+  var copy = puzzle.map(function(r) { return r.slice(); });
+  while (true) {
+    var step = findLogicalStep(copy, n);
+    if (!step) break;
+    setVal(getVal(copy, step.r), step.c, step.val);
+  }
+  for (var r = 0; r < n; r++) if (getVal(copy, r).indexOf(null) !== -1) return false;
+  return true;
+}
+
+function makeLogicalPuzzle(solved, n) {
+  var p = solved.map(function(r) { return r.slice(); });
+  var coords = [];
+  for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) coords.push({r: r, c: c});
+  for (var i = coords.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), t = getVal(coords, i);
+    setVal(coords, i, getVal(coords, j)); setVal(coords, j, t);
+  }
+  for (var i = 0; i < coords.length; i++) {
+    var pt = getVal(coords, i), backup = getVal(getVal(p, pt.r), pt.c);
+    setVal(getVal(p, pt.r), pt.c, null);
+    if (!canSolveLogically(p, n)) setVal(getVal(p, pt.r), pt.c, backup);
+  }
+  return p;
+}
+function renderBoard() {
+  var g = document.getElementById('grid');
+  g.innerHTML = '';
+  g.style.gridTemplateColumns = 'repeat(' + size + ', 1fr)';
+  g.style.gridTemplateRows = 'repeat(' + size + ', 1fr)';
+  board = initialBoard.map(function(r) { return r.slice(); });
+  cellElements = [];
+
+  for (var r = 0; r < size; r++) {
+    var rEls = [];
+    for (var c = 0; c < size; c++) {
+      (function(ri, ci) {
+        var el = document.createElement('div');
+        el.className = 'cell';
+        var v = getVal(getVal(initialBoard, ri), ci);
+        if (v !== null) { el.textContent = v; el.classList.add('fixed'); }
+        else { el.onclick = function() { clickCell(ri, ci); }; }
+        g.appendChild(el); rEls.push(el);
+      })(r, c);
+    }
+    cellElements.push(rEls);
+  }
+  document.getElementById('message').textContent = '';
+}
+
+function clearStyles() {
+  for (var r = 0; r < size; r++) {
+    for (var c = 0; c < size; c++) {
+      var el = getVal(getVal(cellElements, r), c);
+      el.classList.remove('error');
+      el.classList.remove('hinted');
+    }
+  }
+}
+
+function isBoardFull() {
+  for (var r = 0; r < size; r++) {
+    if (getVal(board, r).indexOf(null) !== -1) return false;
+  }
+  return true;
+}
+
+function clickCell(r, c) {
+  var el = getVal(getVal(cellElements, r), c), row = getVal(board, r), cur = getVal(row, c);
+  if (cur === null) { setVal(row, c, 0); el.textContent = '0'; el.className = 'cell user-0'; }
+  else if (cur === 0) { setVal(row, c, 1); el.textContent = '1'; el.className = 'cell user-1'; }
+  else { setVal(row, c, null); el.textContent = ''; el.className = 'cell'; }
+  document.getElementById('message').textContent = '';
+  clearStyles();
+  if (isBoardFull()) setTimeout(()=>{checkWin()},500);
+}
+
+function giveHint() {
+  var msg = document.getElementById('message');
+  clearStyles();
+  if (!highlightErrors()) {
+    msg.style.color = '#ff8a8a';
+    msg.textContent = 'First make corrections.';
+    return;
+  }
+  clearStyles();
+  var step = findLogicalStep(board, size);
+  if (!step) {
+    msg.style.color = '#cccccc';
+    msg.textContent = 'No more logical moves.';
+    return;
+  }
+  setVal(getVal(board, step.r), step.c, step.val);
+  var el = getVal(getVal(cellElements, step.r), step.c);
+  el.textContent = step.val;
+  el.className = 'cell user-' + step.val + ' hinted';
+  msg.style.color = '#90ee90';
+  msg.textContent = 'Hint (row ' + (step.r + 1) + ', col ' + (step.c + 1) + '): ' + step.reason;
+  if (isBoardFull()) checkWin();
+}
+
+function highlightErrors() {
+  var errs = {};
+  function mark(r, c) { errs[r + '-' + c] = true; }
+  for (var r = 0; r < size; r++) {
+    for (var c = 0; c < size; c++) {
+      var v = getVal(getVal(board, r), c);
+      if (v === null) continue;
+      if (c <= size - 3 && getVal(getVal(board, r), c + 1) === v && getVal(getVal(board, r), c + 2) === v) { mark(r, c); mark(r, c + 1); mark(r, c + 2); }
+      if (r <= size - 3 && getVal(getVal(board, r + 1), c) === v && getVal(getVal(board, r + 2), c) === v) { mark(r, c); mark(r + 1, c); mark(r + 2, c); }
+    }
+  }
+  for (var i = 0; i < size; i++) {
+    var r0 = [], r1 = [], c0 = [], c1 = [];
+    for (var j = 0; j < size; j++) {
+      var rv = getVal(getVal(board, i), j), cv = getVal(getVal(board, j), i);
+      if (rv === 0) r0.push({r: i, c: j}); if (rv === 1) r1.push({r: i, c: j});
+      if (cv === 0) c0.push({r: j, c: i}); if (cv === 1) c1.push({r: j, c: i});
+    }
+    if (r0.length > size / 2) r0.forEach(function(p) { mark(p.r, p.c); });
+    if (r1.length > size / 2) r1.forEach(function(p) { mark(p.r, p.c); });
+    if (c0.length > size / 2) c0.forEach(function(p) { mark(p.r, p.c); });
+    if (c1.length > size / 2) c1.forEach(function(p) { mark(p.r, p.c); });
+  }
+  var fullRows = {}, fullCols = {};
+  for (var i = 0; i < size; i++) {
+    var row = getVal(board, i);
+    if (row.indexOf(null) === -1) {
+      var rk = row.join('');
+      if (fullRows[rk] !== undefined) {
+        var pr = fullRows[rk];
+        for (var c = 0; c < size; c++) { mark(pr, c); mark(i, c); }
+      } else fullRows[rk] = i;
+    }
+    var col = [];
+    for (var r = 0; r < size; r++) col.push(getVal(getVal(board, r), i));
+    if (col.indexOf(null) === -1) {
+      var ck = col.join('');
+      if (fullCols[ck] !== undefined) {
+        var pc = fullCols[ck];
+        for (var r = 0; r < size; r++) { mark(r, pc); mark(r, i); }
+      } else fullCols[ck] = i;
+    }
+  }
+  var hasErr = false;
+  for (var k in errs) {
+    hasErr = true;
+    var p = k.split('-');
+    getVal(getVal(cellElements, parseInt(p.shift(), 10)), parseInt(p.shift(), 10)).classList.add('error');
+  }
+  return !hasErr;
+}
+const ojoos = ['Whoohoo','Wonderful','Spectacular','Marvelous','Outstanding','Remarkable','Shazam','Impressive','Great','Well done','Fabulous','Clever','Dazzling','Fantastic','Excellent','Nice','Super','Awesome','Ojoo','Brilliant','Splendid','Exceptional','Magnificent','Yay'];
+var ran = Math.floor(Math.random() * 24);
+
+    function checkWin() {
+  var msg = document.getElementById('message'), ok = highlightErrors();
+  if (!ok) { msg.style.color = '#ff8a8a'; msg.textContent = 'Errors detected (marked red).'; return; }
+  if (!isBoardFull()) { msg.style.color = '#cccccc'; msg.textContent = 'So far so good.'; return; }
+  msg.style.color = 'goldenrod';
+  msg.textContent = '👍 '+ojoos[ran];
+}
+
+newGame();
+ </script>
+
+</body>
+</html>

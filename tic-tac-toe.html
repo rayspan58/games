@@ -1,0 +1,321 @@
+<!doctype html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" id="viewport" content="width=device-width, initial-scale=1">
+    <link rel="shortcut icon" href="favicon.png" type="image/x-icon">
+    <title>Tic Tac Toe</title>
+    <link rel="stylesheet" href="style.css?2">
+
+    <style>
+        body,
+        html {
+            background: #333;
+            scrollbar-width: none;
+            user-select: none;
+        }
+
+        html,
+        body {
+            font-family: Verdana;
+            font-size: 36px;
+            font-weight: 300;
+        }
+
+        @supports (position: sticky) or (position: -webkit-sticky) {
+            .sticky {
+                position: -webkit-sticky;
+                position: sticky;
+                top: 0px;
+                z-index: 999;
+            }
+        }
+
+        table {
+            position: relative;
+            width: 40%;
+            height: 40%;
+            margin: auto;
+            margin-top: 10px;
+            border-collapse: collapse;
+            border: solid #aaa;
+        }
+
+        p a {
+            color: white;
+            text-decoration: none;
+        }
+
+        td {
+            font-size: 36px;
+            font-weight: 900;
+            background:#3a3a3a;
+            color: white;
+            width: 60px;
+            height: 60px;
+            border: 1px solid #666;
+            border-right: 1px solid #666;
+            text-align: center;
+        }
+
+        td:nth-child(3),
+        td:nth-child(6) {
+            border-right: solid white;
+        }
+
+        tr:nth-child(3),
+        tr:nth-child(6) {
+            border-bottom: solid white;
+        }
+
+        #info {
+            color: goldenrod;
+            width: 100%;
+            text-align: center;
+        }
+
+        #score {
+            background: #333;
+        }
+        .copyright {
+            position: fixed;
+            left: 16px;
+            bottom: 24px;
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+            font-size: 12px;
+            color: #777777;
+            letter-spacing: 0.5px;
+        }
+
+        @media screen and (max-width: 500px) {
+
+            body,
+            html {
+                font-size: 24px;
+            }
+
+            table {
+                width: 98%;
+                margin-top: 80px;
+            }
+
+            td {
+                font-size: 24px;
+                height: 130px;
+            }
+        }
+
+        @media screen and (max-height: 500px) {
+            #nr {
+                position: fixed;
+                margin-top: 0;
+                margin-left: 10%;
+            }
+
+            p {
+                display: none;
+            }
+        }
+
+        @media screen and (min-width: 800px) {
+            table {
+                width: 40%;
+                height: 500px;
+                margin-top: 20px;
+                font-size: 24px;
+            }
+
+            body,
+            html {
+                height: 97%;
+            }
+
+            span {
+                padding: 8px;
+            }
+        }
+
+        @media (orientation:portrait) {
+            #score {
+                background: transparent;
+            }
+        }
+
+        @media (orientation:portrait) and (min-width:800px) {
+            table {
+                width: 80%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+        <div>
+        <table>
+            <tr>
+                <td></td>
+                <td></td>
+                <td></td>
+            </tr>
+            <tr>
+                <td></td>
+                <td></td>
+                <td></td>
+            </tr>
+            <tr>
+                <td></td>
+                <td></td>
+                <td></td>
+            </tr>
+        </table>
+        <div id="info"></div>
+    </div>
+    <div class="copyright">© <script>
+            document.write(new Date().getFullYear())
+        </script> Rays</div>
+</body>
+    <script type="text/javascript" src="header.js?v2"></script>
+<script>
+    
+    const cel = document.querySelectorAll("td")
+
+    var h1 = false,
+        h2 = false,
+        h3 = false,
+        d1 = false,
+        d2 = false,
+        v1 = false,
+        v2 = false,
+        v3 = false
+
+    function check() {
+        if (cel[0].innerText !== "" && cel[0].innerText == cel[1].innerText && cel[0].innerText == cel[2].innerText) h1 = true
+        if (cel[3].innerText !== "" && cel[3].innerText == cel[4].innerText && cel[3].innerText == cel[5].innerText) h2 = true
+        if (cel[6].innerText !== "" && cel[6].innerText == cel[7].innerText && cel[6].innerText == cel[8].innerText) h3 = true
+
+        if (cel[0].innerText !== "" && cel[0].innerText == cel[4].innerText && cel[0].innerText == cel[8].innerText) d1 = true
+        if (cel[2].innerText !== "" && cel[2].innerText == cel[4].innerText && cel[2].innerText == cel[6].innerText) d2 = true
+
+        if (cel[0].innerText !== "" && cel[0].innerText == cel[3].innerText && cel[0].innerText == cel[6].innerText) v1 = true
+        if (cel[1].innerText !== "" && cel[1].innerText == cel[4].innerText && cel[1].innerText == cel[7].innerText) v2 = true
+        if (cel[2].innerText !== "" && cel[2].innerText == cel[5].innerText && cel[2].innerText == cel[8].innerText) v3 = true
+
+        if ((h1 || h2 || h3 || d1 || d2 || v1 || v2 || v3) || (cel[0].innerText !== "" && cel[1].innerText !== "" && cel[2].innerText !== "" &&
+                cel[3].innerText !== "" && cel[4].innerText !== "" && cel[5].innerText !== "" &&
+                cel[6].innerText !== "" && cel[7].innerText !== "" && cel[8].innerText !== "")) newgame()
+    }
+
+    function newgame() {
+
+        if (h1) {
+            cel[0].style.color = "goldenrod";
+            cel[1].style.color = "goldenrod";
+            cel[2].style.color = "goldenrod";
+        }
+        if (h2) {
+            cel[3].style.color = "goldenrod";
+            cel[4].style.color = "goldenrod";
+            cel[5].style.color = "goldenrod";
+        }
+        if (h3) {
+            cel[6].style.color = "goldenrod";
+            cel[7].style.color = "goldenrod";
+            cel[8].style.color = "goldenrod";
+        }
+        if (d1) {
+            cel[0].style.color = "goldenrod";
+            cel[4].style.color = "goldenrod";
+            cel[8].style.color = "goldenrod";
+        }
+        if (d2) {
+            cel[2].style.color = "goldenrod";
+            cel[4].style.color = "goldenrod";
+            cel[6].style.color = "goldenrod";
+        }
+        if (v1) {
+            cel[0].style.color = "goldenrod";
+            cel[3].style.color = "goldenrod";
+            cel[6].style.color = "goldenrod";
+        }
+        if (v2) {
+            cel[1].style.color = "goldenrod";
+            cel[4].style.color = "goldenrod";
+            cel[7].style.color = "goldenrod";
+        }
+        if (v3) {
+            cel[2].style.color = "goldenrod";
+            cel[5].style.color = "goldenrod";
+            cel[8].style.color = "goldenrod";
+        }
+        if (!h1 && !h2 && !h3 && !d1 && !d2 && !v1 && !v2 && !v3 && x == "X") x = "Y"
+
+        if (x == "O" && (h1 || h2 || h3 || d1 || d2 || v1 || v2 || v3)) document.querySelector("#info").innerHTML = "<br>You won"
+        else if (x == "X" && (h1 || h2 || h3 || d1 || d2 || v1 || v2 || v3)) document.querySelector("#info").innerHTML = "<br>Computer won"
+        else document.querySelector("#info").innerHTML = "<br>Nobody won"
+        setTimeout(function() {
+            h1 = false, h2 = false, h3 = false, d1 = false, d2 = false, v1 = false, v2 = false, v3 = false
+            document.querySelector("#info").innerHTML = ""
+            cel.forEach(function(item, index) {
+                item.innerText = ""
+                item.style.color = "white"
+            })
+            if (x == "X") opponent(2)
+            else x = "X"
+        }, 4000)
+
+    }
+
+    function opponent(e) {
+        if (e == 2) x == "X"
+        if (x == "X" && e == 1) x = "O";
+        else x = "X" //volgens mij altijd X
+        if ((cel[0].innerText == "O" && cel[1].innerText == "O" && cel[2].innerText == "") || (cel[0].innerText == "X" && cel[1].innerText == "X" && cel[2].innerText == "")) var n = 2
+        else if ((cel[0].innerText == "O" && cel[2].innerText == "O" && cel[1].innerText == "") || (cel[0].innerText == "X" && cel[2].innerText == "X" && cel[1].innerText == "")) var n = 1
+        else if ((cel[1].innerText == "O" && cel[2].innerText == "O" && cel[0].innerText == "") || (cel[1].innerText == "X" && cel[2].innerText == "X" && cel[0].innerText == "")) var n = 0
+        else if ((cel[3].innerText == "O" && cel[5].innerText == "O" && cel[4].innerText == "") || (cel[3].innerText == "X" && cel[5].innerText == "X" && cel[4].innerText == "")) var n = 4
+        else if ((cel[3].innerText == "O" && cel[4].innerText == "O" && cel[5].innerText == "") || (cel[3].innerText == "X" && cel[4].innerText == "X" && cel[5].innerText == "")) var n = 5
+        else if ((cel[4].innerText == "O" && cel[5].innerText == "O" && cel[3].innerText == "") || (cel[4].innerText == "X" && cel[5].innerText == "X" && cel[3].innerText == "")) var n = 3
+        else if ((cel[6].innerText == "O" && cel[8].innerText == "O" && cel[7].innerText == "") || (cel[6].innerText == "X" && cel[8].innerText == "X" && cel[7].innerText == "")) var n = 7
+        else if ((cel[6].innerText == "O" && cel[7].innerText == "O" && cel[8].innerText == "") || (cel[6].innerText == "X" && cel[7].innerText == "X" && cel[8].innerText == "")) var n = 8
+        else if ((cel[7].innerText == "O" && cel[8].innerText == "O" && cel[6].innerText == "") || (cel[7].innerText == "X" && cel[8].innerText == "X" && cel[6].innerText == "")) var n = 6
+        else if ((cel[0].innerText == "O" && cel[8].innerText == "O" && cel[4].innerText == "") || (cel[0].innerText == "X" && cel[8].innerText == "X" && cel[4].innerText == "")) var n = 4
+        else if ((cel[0].innerText == "O" && cel[4].innerText == "O" && cel[8].innerText == "") || (cel[0].innerText == "X" && cel[4].innerText == "X" && cel[8].innerText == "")) var n = 8
+        else if ((cel[4].innerText == "O" && cel[8].innerText == "O" && cel[0].innerText == "") || (cel[4].innerText == "X" && cel[8].innerText == "X" && cel[0].innerText == "")) var n = 0
+        else if ((cel[2].innerText == "O" && cel[6].innerText == "O" && cel[4].innerText == "") || (cel[2].innerText == "X" && cel[6].innerText == "X" && cel[4].innerText == "")) var n = 4
+        else if ((cel[2].innerText == "O" && cel[4].innerText == "O" && cel[6].innerText == "") || (cel[2].innerText == "X" && cel[4].innerText == "X" && cel[6].innerText == "")) var n = 6
+        else if ((cel[4].innerText == "O" && cel[6].innerText == "O" && cel[2].innerText == "") || (cel[4].innerText == "X" && cel[6].innerText == "X" && cel[2].innerText == "")) var n = 2
+        else if ((cel[0].innerText == "O" && cel[6].innerText == "O" && cel[3].innerText == "") || (cel[0].innerText == "X" && cel[6].innerText == "X" && cel[3].innerText == "")) var n = 3
+        else if ((cel[0].innerText == "O" && cel[3].innerText == "O" && cel[6].innerText == "") || (cel[0].innerText == "X" && cel[3].innerText == "X" && cel[6].innerText == "")) var n = 6
+        else if ((cel[3].innerText == "O" && cel[6].innerText == "O" && cel[0].innerText == "") || (cel[3].innerText == "X" && cel[6].innerText == "X" && cel[0].innerText == "")) var n = 0
+        else if ((cel[1].innerText == "O" && cel[7].innerText == "O" && cel[4].innerText == "") || (cel[1].innerText == "X" && cel[7].innerText == "X" && cel[4].innerText == "")) var n = 4
+        else if ((cel[1].innerText == "O" && cel[4].innerText == "O" && cel[7].innerText == "") || (cel[1].innerText == "X" && cel[4].innerText == "X" && cel[7].innerText == "")) var n = 7
+        else if ((cel[4].innerText == "O" && cel[7].innerText == "O" && cel[1].innerText == "") || (cel[4].innerText == "X" && cel[7].innerText == "X" && cel[1].innerText == "")) var n = 1
+        else if ((cel[2].innerText == "O" && cel[8].innerText == "O" && cel[5].innerText == "") || (cel[2].innerText == "X" && cel[8].innerText == "X" && cel[5].innerText == "")) var n = 5
+        else if ((cel[2].innerText == "O" && cel[5].innerText == "O" && cel[8].innerText == "") || (cel[2].innerText == "X" && cel[5].innerText == "X" && cel[8].innerText == "")) var n = 8
+        else if ((cel[5].innerText == "O" && cel[8].innerText == "O" && cel[2].innerText == "") || (cel[5].innerText == "X" && cel[8].innerText == "X" && cel[2].innerText == "")) var n = 2
+        else var n = Math.floor(Math.random() * i.length) //nog 2 diagonalen
+        if (cel[n].innerText == "") {
+            cel[n].innerText = x;
+            check()
+        } else opponent(0)
+    }
+    var x = "X",
+        i = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+
+    cel.forEach(function(item, index) {
+        item.addEventListener("click", function() {
+            if (x == "X") x = "O";
+            else x = "X"
+            if (item.innerText == "") {
+                item.innerText = x
+                check()
+
+                if (!h1 && !h2 && !h3 && !d1 && !d2 && !v1 && !v2 && !v3) opponent(1)
+            }
+        })
+    })
+</script>
+
+</html>

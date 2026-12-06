@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreeCell</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #333333;
+            color: #b0b0b0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        main {
+            width: 100%;
+            max-width: 720px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 12px 12px 44px 12px;
+            gap: 12px;
+            overflow: hidden;
+        }
+
+        /* Bovenste rij: 4 Foundations links, 4 Free Cells rechts */
+        .top-row {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 3px;
+            width: 100%;
+        }
+
+        /* Onderste rij: 8 Tableau kolommen */
+        .tableau-row {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 3px;
+            width: 100%;
+            flex: 1;
+        }
+
+        .pile {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 2.5 / 3.5;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 5px;
+            background-color: rgba(255, 255, 255, 0.03);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .pile.freecell {
+            border-style: dashed;
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+
+        .tableau-col {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        .tableau-col .empty-slot {
+            width: 100%;
+            aspect-ratio: 2.5 / 3.5;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 5px;
+        }
+
+        .pile-placeholder {
+            font-size: clamp(13px, 2.8vw, 20px);
+            color: rgba(255, 255, 255, 0.2);
+            pointer-events: none;
+        }
+
+        /* CSS Speelkaarten in zacht ivoor */
+        .card {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            aspect-ratio: 2.5 / 3.5;
+            border-radius: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            background-color: #d6cfc2;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 2px 2px;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+            transition: transform 0.1s;
+        }
+
+        .card.red {
+            color: #b72b2b;
+        }
+
+        .card.black {
+            color: #222222;
+        }
+
+        .card.shake {
+            animation: shake 0.25s ease;
+            border-color: #ef5350;
+        }
+
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            25% {
+                transform: translateX(-3px);
+            }
+
+            75% {
+                transform: translateX(3px);
+            }
+        }
+
+        .card-header {
+            display: flex;
+
+        }
+
+        .card-corner {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            box-sizing: border-box;
+            /* Zorgt dat padding de breedte niet oprekt */
+            line-height: 1.0;
+            /* Minimaal 15px op een kleine telefoon, schaalt mee via 4.2vw, maximaal 22px op tablet */
+            font-size: clamp(15px, 4.2vw, 22px);
+            font-weight: 900;
+        }
+
+        .card-center {
+            position: absolute;
+            top: 64%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: clamp(24px, 3.8vw, 36px);
+            line-height: 1;
+            pointer-events: none;
+        }
+
+        .flying-card {
+            position: fixed;
+            margin: 0;
+            z-index: 9999;
+            pointer-events: none;
+            transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
+        }
+
+        .bottom-bar {
+            position: fixed;
+            bottom: 10px;
+            display: flex;
+            gap: 22px;
+            align-items: center;
+            z-index: 50;
+        }
+
+        .action-link {
+            background: none;
+            border: none;
+            color: #888888;
+            font-size: 14px;
+            cursor: pointer;
+            padding: 4px 8px;
+            transition: color 0.2s;
+        }
+
+        .action-link:hover:not(:disabled) {
+            color: #ffffff;
+        }
+
+        .action-link:disabled {
+            color: #555555;
+            cursor: default;
+        }
+
+        .moves-text {
+            font-size: 14px;
+            color: #888888;
+        }
+
+        .copyright {
+            position: fixed;
+            left: 16px;
+            bottom: 24px;
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+            font-size: 12px;
+            color: #777777;
+            letter-spacing: 0.5px;
+        }
+
+        .win-banner {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+			width: max-content;
+    		max-width: 90vw;
+    		text-align: center;
+            color: goldenrod;
+            padding: 12px;
+            font-size: 18px;
+            font-weight: 500;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            z-index: 100;
+        }
+
+        .win-banner.show {
+            opacity: 1;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <main>
+        <div class="top-row">
+            <div class="pile freecell"></div>
+            <div class="pile freecell"></div>
+            <div class="pile freecell"></div>
+            <div class="pile freecell"></div>  
+            <div class="pile foundation"><span class="pile-placeholder">♠</span></div>
+            <div class="pile foundation"><span class="pile-placeholder">♥</span></div>
+            <div class="pile foundation"><span class="pile-placeholder">♣</span></div>
+            <div class="pile foundation"><span class="pile-placeholder">♦</span></div>
+        </div>
+
+        <div class="tableau-row" id="tableauRow"></div>
+    </main>
+
+    <div class="bottom-bar">
+        <button class="action-link" onclick="newGame()">New</button>
+        <button class="action-link" id="undoBtn" onclick="undoMove()" disabled>Undo</button>
+        <span class="moves-text">Moves: <span id="movesCount">0</span></span>
+    </div>
+
+    <div class="win-banner" id="winBanner" onclick="newGame()">Hurray! Solved in <span id="winMoves">0</span> moves →</div>
+    <div class="copyright">© 2026 Rays</div>
+
+    <script src="header.js"></script>
+
+    <script>
+        const SUITS = ['♠', '♥', '♣', '♦'];
+        const VALUES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
+        let freeCells = [null, null, null, null];
+        let foundations = [
+            [],
+            [],
+            [],
+            []
+        ];
+        let tableau = [
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            []
+        ];
+        let history = [];
+        let moves = 0;
+        let autoMoveTimer = null;
+
+        const foundationEls = document.querySelectorAll('.foundation');
+        const freeCellEls = document.querySelectorAll('.freecell');
+        const tableauRowEl = document.getElementById('tableauRow');
+        const movesEl = document.getElementById('movesCount');
+        const undoBtn = document.getElementById('undoBtn');
+        const winBanner = document.getElementById('winBanner');
+
+        function isRed(suit) {
+            return suit === '♥' || suit === '♦';
+        }
+
+        function createDeck() {
+            const deck = [];
+            for (const suit of SUITS) {
+                for (let v = 0; v < VALUES.length; v++) {
+                    deck.push({
+                        suit,
+                        value: v + 1,
+                        label: VALUES[v],
+                        color: isRed(suit) ? 'red' : 'black'
+                    });
+                }
+            }
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            return deck;
+        }
+
+        function saveState() {
+            history.push(JSON.stringify({
+                freeCells,
+                foundations,
+                tableau,
+                moves
+            }));
+            undoBtn.disabled = false;
+        }
+
+        function undoMove() {
+            clearTimeout(autoMoveTimer);
+            if (history.length === 0) return;
+            const prev = JSON.parse(history.pop());
+            freeCells = prev.freeCells;
+            foundations = prev.foundations;
+            tableau = prev.tableau;
+            moves = prev.moves;
+            undoBtn.disabled = history.length === 0;
+            render();
+        }
+
+        function newGame() {
+            clearTimeout(autoMoveTimer);
+            const deck = createDeck();
+            freeCells = [null, null, null, null];
+            foundations = [
+                [],
+                [],
+                [],
+                []
+            ];
+            tableau = [
+                [],
+                [],
+                [],
+                [],
+                [],
+                [],
+                [],
+                []
+            ];
+            history = [];
+            moves = 0;
+            undoBtn.disabled = true;
+            winBanner.classList.remove('show');
+
+            let col = 0;
+            while (deck.length > 0) {
+                tableau[col].push(deck.pop());
+                col = (col + 1) % 8;
+            }
+            render();
+        }
+
+        function canMoveToFoundation(card, fIdx) {
+            if (card.suit !== SUITS[fIdx]) return false;
+            const pile = foundations[fIdx];
+            if (pile.length === 0) return card.value === 1;
+            return card.value === pile[pile.length - 1].value + 1;
+        }
+
+        function canMoveToTableau(card, colIdx) {
+            const col = tableau[colIdx];
+            if (col.length === 0) return true;
+            const topCard = col[col.length - 1];
+            return topCard.color !== card.color && topCard.value === card.value + 1;
+        }
+
+        function isValidSequence(cards) {
+            for (let i = 0; i < cards.length - 1; i++) {
+                if (cards[i].color === cards[i + 1].color) return false;
+                if (cards[i].value !== cards[i + 1].value + 1) return false;
+            }
+            return true;
+        }
+
+        function getMaxMovableCards(targetColIsEmpty) {
+            const emptyFree = freeCells.filter(c => c === null).length;
+            let emptyCols = tableau.filter(c => c.length === 0).length;
+            if (targetColIsEmpty && emptyCols > 0) emptyCols--;
+            return (1 + emptyFree) * Math.pow(2, emptyCols);
+        }
+
+        function triggerShake(cardEl) {
+            if (!cardEl) return;
+            cardEl.classList.remove('shake');
+            void cardEl.offsetWidth;
+            cardEl.classList.add('shake');
+        }
+
+        function oneClickMove(e, source, col, index) {
+            e.stopPropagation();
+            const cardEl = e.currentTarget;
+
+            let movingCards = [];
+            if (source === 'freecell') {
+                if (!freeCells[col]) return;
+                movingCards = [freeCells[col]];
+            } else if (source === 'tableau') {
+                movingCards = tableau[col].slice(index);
+                if (!isValidSequence(movingCards)) {
+                    triggerShake(cardEl);
+                    return;
+                }
+            }
+
+            if (movingCards.length === 0) return;
+            const leadCard = movingCards[0];
+            const isSingle = movingCards.length === 1;
+
+            // 1. Enkele kaart probeert eerst Foundation
+            if (isSingle) {
+                const fIdx = SUITS.indexOf(leadCard.suit);
+                if (canMoveToFoundation(leadCard, fIdx)) {
+                    saveState();
+                    if (source === 'freecell') freeCells[col] = null;
+                    else tableau[col].pop();
+                    foundations[fIdx].push(leadCard);
+                    moves++;
+                    render();
+                    autoMoveTimer = setTimeout(autoMoveToFoundation, 150); // <-- PLEK 1
+                    return;
+                }
+            }
+
+            // 2. Zoek geldige Tableau-kolom (eerst kolommen met kaarten, dan lege kolommen)
+            const order = [];
+            const startCol = (source === 'tableau') ? (col + 1) % 8 : 0;
+            for (let i = 0; i < 8; i++) {
+                const targetCol = (startCol + i) % 8;
+                if (source === 'tableau' && targetCol === col) continue;
+                order.push(targetCol);
+            }
+
+            let targetCol = order.find(c => {
+                if (tableau[c].length === 0) return false;
+                return canMoveToTableau(leadCard, c) && movingCards.length <= getMaxMovableCards(false);
+            });
+
+            if (targetCol === undefined) {
+                const alreadyAtBase = (source === 'tableau' && index === 0);
+                if (!alreadyAtBase) {
+                    targetCol = order.find(c => {
+                        if (tableau[c].length > 0) return false;
+                        return movingCards.length <= getMaxMovableCards(true);
+                    });
+                }
+            }
+
+            if (targetCol !== undefined) {
+                saveState();
+                if (source === 'freecell') freeCells[col] = null;
+                else tableau[col].splice(index);
+                tableau[targetCol].push(...movingCards);
+                moves++;
+                render();
+                autoMoveTimer = setTimeout(autoMoveToFoundation, 150); // <-- PLEK 2
+                return;
+            }
+
+            // 3. Enkele kaart uit Tableau kan als laatste optie naar een vrije Free Cell
+            if (isSingle && source === 'tableau') {
+                const freeIdx = freeCells.findIndex(c => c === null);
+                if (freeIdx !== -1) {
+                    saveState();
+                    freeCells[freeIdx] = tableau[col].pop();
+                    moves++;
+                    render();
+                    autoMoveTimer = setTimeout(autoMoveToFoundation, 150); // <-- PLEK 3
+                    return;
+                }
+            }
+
+            triggerShake(cardEl);
+        }
+
+        function createCardElement(card) {
+            const el = document.createElement('div');
+            el.className = 'card ' + card.color;
+            el.innerHTML = `
+                <div class="card-corner">
+                    <span>${card.label}</span>
+					<span>${card.suit}</span>
+                </div>
+                <div class="card-center">${card.suit}</div>
+            `;
+            return el;
+        }
+
+        function isSafeToAutoMove(card) {
+            // Azen (1) en Tweeën (2) zijn altijd direct veilig
+            if (card.value <= 2) return true;
+
+            // Bepaal de indices van de tegenovergestelde kleur (0,2 = zwart | 1,3 = rood)
+            const oppIndices = card.color === 'red' ? [0, 2] : [1, 3];
+
+            // Controleer of beide foundations van de andere kleur minimaal (waarde - 1) hebben
+            return oppIndices.every(idx => {
+                const pile = foundations[idx];
+                const topVal = pile.length > 0 ? pile[pile.length - 1].value : 0;
+                return topVal >= card.value - 1;
+            });
+        }
+
+        function animateCardFlight(card, startEl, targetEl, onComplete) {
+            if (!startEl || !targetEl) {
+                onComplete();
+                return;
+            }
+
+            const startRect = startEl.getBoundingClientRect();
+            const targetRect = targetEl.getBoundingClientRect();
+
+            // Maak een tijdelijke vliegende kaart
+            const clone = createCardElement(card);
+            clone.classList.add('flying-card');
+            clone.style.left = startRect.left + 'px';
+            clone.style.top = startRect.top + 'px';
+            clone.style.width = startRect.width + 'px';
+            clone.style.height = startRect.height + 'px';
+            document.body.appendChild(clone);
+
+            // Verberg de originele kaart tijdens de vlucht
+            startEl.style.visibility = 'hidden';
+
+            // Forceer browser om startpositie te registreren en start de vlucht
+            requestAnimationFrame(() => {
+                const dx = targetRect.left - startRect.left;
+                const dy = targetRect.top - startRect.top;
+                clone.style.transform = `translate(${dx}px, ${dy}px)`;
+            });
+
+            // Rond de zet af zodra de animatie klaar is (250ms)
+            setTimeout(() => {
+                clone.remove();
+                onComplete();
+            }, 250);
+        }
+
+        function autoMoveToFoundation() {
+            // 1. Zoek eerst een geschikte kaart in de 4 Free Cells
+            for (let i = 0; i < 4; i++) {
+                const card = freeCells[i];
+                if (card) {
+                    const fIdx = SUITS.indexOf(card.suit);
+                    if (canMoveToFoundation(card, fIdx) && isSafeToAutoMove(card)) {
+                        const startEl = freeCellEls[i].querySelector('.card');
+                        const targetEl = foundationEls[fIdx];
+
+                        animateCardFlight(card, startEl, targetEl, () => {
+                            freeCells[i] = null;
+                            foundations[fIdx].push(card);
+                            render();
+                            autoMoveTimer = setTimeout(autoMoveToFoundation, 40);
+                        });
+                        return; // Behandel 1 kaart per keer voor een mooi cascade-effect
+                    }
+                }
+            }
+
+            // 2. Zoek anders een geschikte kaart onderaan een Tableau-kolom
+            const cols = tableauRowEl.querySelectorAll('.tableau-col');
+            for (let col = 0; col < 8; col++) {
+                const pile = tableau[col];
+                if (pile.length > 0) {
+                    const card = pile[pile.length - 1];
+                    const fIdx = SUITS.indexOf(card.suit);
+                    if (canMoveToFoundation(card, fIdx) && isSafeToAutoMove(card)) {
+                        const cardsInCol = cols[col].querySelectorAll('.card');
+                        const startEl = cardsInCol[cardsInCol.length - 1];
+                        const targetEl = foundationEls[fIdx];
+
+                        animateCardFlight(card, startEl, targetEl, () => {
+                            pile.pop();
+                            foundations[fIdx].push(card);
+                            render();
+                            autoMoveTimer = setTimeout(autoMoveToFoundation, 40);
+                        });
+                        return; // Behandel 1 kaart per keer
+                    }
+                }
+            }
+        }
+
+        function render() {
+            movesEl.textContent = moves;
+
+            // Foundations
+            foundationEls.forEach((fEl, idx) => {
+                const suit = SUITS[idx];
+                fEl.innerHTML = `<span class="pile-placeholder">${suit}</span>`;
+                const pile = foundations[idx];
+                if (pile.length > 0) {
+                    const cardEl = createCardElement(pile[pile.length - 1]);
+                    cardEl.style.cursor = 'default';
+                    fEl.appendChild(cardEl);
+                }
+            });
+
+            // Free Cells
+            freeCellEls.forEach((fcEl, idx) => {
+                fcEl.innerHTML = '';
+                const card = freeCells[idx];
+                if (card) {
+                    const cardEl = createCardElement(card);
+                    cardEl.onclick = (e) => oneClickMove(e, 'freecell', idx, 0);
+                    fcEl.appendChild(cardEl);
+                }
+            });
+
+            // Tableau
+            tableauRowEl.innerHTML = '';
+            for (let col = 0; col < 8; col++) {
+                const colEl = document.createElement('div');
+                colEl.className = 'tableau-col';
+
+                const emptySlot = document.createElement('div');
+                emptySlot.className = 'empty-slot';
+                colEl.appendChild(emptySlot);
+
+                tableau[col].forEach((card, idx) => {
+                    const cardEl = createCardElement(card);
+                    cardEl.style.top = (idx * 26) + 'px';
+                    cardEl.onclick = (e) => oneClickMove(e, 'tableau', col, idx);
+                    colEl.appendChild(cardEl);
+                });
+
+                tableauRowEl.appendChild(colEl);
+            }
+
+            const totalSolved = foundations.reduce((acc, p) => acc + p.length, 0);
+            if (totalSolved === 52) {
+				var ojoos = ['Whoohoo', 'Wonderful', 'Spectacular', 'Marvelous', 'Outstanding', 'Remarkable', 'Shazam', 'Impressive', 'Great', 'Well done', 'Fabulous', 'Clever', 'Dazzling', 'Fantastic', 'Excellent', 'Nice', 'Super', 'Awesome', 'Ojoo', 'Brilliant', 'Splendid', 'Exceptional', 'Magnificent', 'Yay'];
+    	        var ran = Math.floor(Math.random() * 24);
+     	        winBanner.innerHTML = winBanner.innerHTML.replace("Hurray", "👍 " + ojoos[ran]);
+                document.getElementById('winMoves').textContent = moves;
+                winBanner.classList.add('show');
+            }
+        }
+
+        newGame();
+    </script>
+</body>
+
+</html>

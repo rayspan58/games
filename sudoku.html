@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sudoku</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #333333;
+            color: #b0b0b0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        main {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            margin: auto;
+            padding: 12px;
+        }
+
+        .number-bar {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .num-item {
+            background: none;
+            border: none;
+            color: #cccccc;
+            font-size: 24px;
+            font-weight: 400;
+            cursor: pointer;
+            padding: 4px 5px;
+            transition: color 0.15s, opacity 0.2s;
+        }
+
+        .num-item:hover:not(.completed) {
+            color: #84a955;
+        }
+
+        /* Gedempte lime-tint voor actief cijfer */
+        .num-item.active {
+            color: #84a955;
+            font-weight: 600;
+        }
+
+        /* Inactief cijfer zodra alle 9 geplaatst zijn */
+        .num-item.completed {
+            color: #555555;
+            cursor: default;
+            pointer-events: none;
+        }
+
+        /* 9x9 Sudoku rooster */
+        table#sudoku {
+            border-collapse: collapse;
+            background-color: #3a3a3a;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+        }
+
+        /* Alle geplaatste en voorgedrukte cijfers hebben exact dezelfde stijl */
+        table#sudoku td {
+            width: 38px;
+            height: 38px;
+            text-align: center;
+            font-size: 20px;
+            font-weight: 400;
+            color: #9e9e9e;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            cursor: pointer;
+            transition: background-color 0.15s, color 0.15s;
+        }
+
+        /* Subtiel kleurverschil tussen de 3x3 blokken */
+        table#sudoku td.box-alt {
+            background-color: #353535;
+        }
+
+        /* Geaccentueerde 3x3 bloklijnen */
+        table#sudoku tr:nth-child(3) td,
+        table#sudoku tr:nth-child(6) td {
+            border-bottom: 2px solid rgba(255, 255, 255, 0.5);
+        }
+
+        table#sudoku tr td:nth-child(3),
+        table#sudoku tr td:nth-child(6) {
+            border-right: 2px solid rgba(255, 255, 255, 0.5);
+        }
+
+        table#sudoku td.given {
+            cursor: default;
+        }
+
+        table#sudoku td.selected {
+            background-color: #464646 !important;
+        }
+
+        /* Subtiele gedempte lime-accentuatie zolang de reeks nog niet compleet is */
+        table#sudoku td.highlight-same {
+            background-color: rgba(132, 169, 85, 0.5) !important;
+            color: #9bb874;
+        }
+
+        table#sudoku td.invalid {
+            color: #ef5350 !important;
+            background-color: rgba(239, 83, 80, 0.18) !important;
+        }
+
+        .bottom-actions {
+            display: flex;
+            gap: 24px;
+            align-items: center;
+        }
+
+        .action-link {
+            background: none;
+            border: none;
+            color: #888888;
+            font-size: 14px;
+            cursor: pointer;
+            padding: 4px 8px;
+            transition: color 0.2s;
+        }
+
+        .action-link:hover {
+            color: #ffffff;
+        }
+
+        .footer {
+            position: fixed;
+            left: 16px;
+            bottom: 24px;
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+            font-size: 12px;
+            color: #777777;
+            letter-spacing: 0.5px;
+        }
+
+        .win-banner {
+            position: fixed;
+            bottom: 30px;
+            color: goldenrod;
+            padding: 12px;
+            font-size: 18px;
+            font-weight: 500;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .win-banner.show {
+            opacity: 1;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+
+        @media (min-width: 480px) {
+            table#sudoku td {
+                width: 46px;
+                height: 46px;
+                font-size: 23px;
+            }
+
+            .num-item {
+                font-size: 26px;
+                padding: 4px 7px;
+            }
+        }
+    </style>
+</head>
+
+<body data-has-levels="true">
+
+    <main>
+        <table id="sudoku"></table>
+        <div class="number-bar" id="numberBar">
+            <button class="num-item active" data-num="1">1</button>
+            <button class="num-item" data-num="2">2</button>
+            <button class="num-item" data-num="3">3</button>
+            <button class="num-item" data-num="4">4</button>
+            <button class="num-item" data-num="5">5</button>
+            <button class="num-item" data-num="6">6</button>
+            <button class="num-item" data-num="7">7</button>
+            <button class="num-item" data-num="8">8</button>
+            <button class="num-item" data-num="9">9</button>
+            <button class="num-item" data-num="0">X</button>
+        </div>
+
+        <div class="bottom-actions">
+            <button class="action-link" onclick="newGame()">New</button>
+            <button class="action-link" onclick="giveHint()">Hiint</button>
+        </div>
+    </main>
+
+    <div class="win-banner" id="winBanner" onclick="newGame()">Solved! Tap for next →</div>
+    <div class="footer">© <script>
+            document.write(new Date().getFullYear())
+        </script> Rays</div>
+
+    <script src="header.js"></script>
+
+    <script>
+        const DIFFICULTY = {
+            easy: 36,
+            medium: 46,
+            hard: 54
+        };
+
+        let solution = [];
+        let userGrid = [];
+        let givenGrid = [];
+        let activeNumber = 1;
+        let selectedCell = null;
+
+        const tableEl = document.getElementById('sudoku');
+        const winBanner = document.getElementById('winBanner');
+
+        function shuffle(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function isValid(grid, r, c, num) {
+            for (let i = 0; i < 9; i++) {
+                if (i !== c && grid[r][i] === num) return false;
+                if (i !== r && grid[i][c] === num) return false;
+            }
+            const boxR = Math.floor(r / 3) * 3;
+            const boxC = Math.floor(c / 3) * 3;
+            for (let dr = 0; dr < 3; dr++) {
+                for (let dc = 0; dc < 3; dc++) {
+                    const rr = boxR + dr;
+                    const cc = boxC + dc;
+                    if ((rr !== r || cc !== c) && grid[rr][cc] === num) return false;
+                }
+            }
+            return true;
+        }
+
+        function fillGrid(grid) {
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    if (grid[r][c] === 0) {
+                        const nums = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+                        for (const num of nums) {
+                            if (isValid(grid, r, c, num)) {
+                                grid[r][c] = num;
+                                if (fillGrid(grid)) return true;
+                                grid[r][c] = 0;
+                            }
+                        }
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        function getCompletedNumbers() {
+            const completed = new Set();
+            for (let num = 1; num <= 9; num++) {
+                let validCount = 0;
+                for (let r = 0; r < 9; r++) {
+                    for (let c = 0; c < 9; c++) {
+                        if (userGrid[r][c] === num && isValid(userGrid, r, c, num)) {
+                            validCount++;
+                        }
+                    }
+                }
+                if (validCount === 9) {
+                    completed.add(num);
+                }
+            }
+            return completed;
+        }
+
+        function updateNumberBar(completedSet) {
+            // Geen automatische sprong naar 1, maar selectie opheffen bij complete reeks
+            if (activeNumber > 0 && completedSet.has(activeNumber)) {
+                activeNumber = null;
+            }
+
+            document.querySelectorAll('.num-item').forEach(btn => {
+                const num = parseInt(btn.dataset.num, 10);
+                const isDone = num > 0 && completedSet.has(num);
+
+                btn.classList.toggle('completed', isDone);
+                btn.classList.toggle('active', !isDone && num === activeNumber);
+            });
+        }
+
+        function countSolutions(grid, limit = 2) {
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    if (grid[r][c] === 0) {
+                        let count = 0;
+                        for (let num = 1; num <= 9; num++) {
+                            if (isValid(grid, r, c, num)) {
+                                grid[r][c] = num;
+                                count += countSolutions(grid, limit);
+                                grid[r][c] = 0;
+                                if (count >= limit) return count;
+                            }
+                        }
+                        return count;
+                    }
+                }
+            }
+            return 1;
+        }
+
+        function newGame() {
+            const headerSelect = document.querySelector('header.ray-header select');
+            const diffKey = headerSelect ? headerSelect.value : "easy";
+            const targetHoles = DIFFICULTY[diffKey] || DIFFICULTY.easy;
+
+            const fullGrid = Array.from({
+                length: 9
+            }, () => Array(9).fill(0));
+            fillGrid(fullGrid);
+            solution = fullGrid.map(row => [...row]);
+
+            userGrid = fullGrid.map(row => [...row]);
+            givenGrid = Array.from({
+                length: 9
+            }, () => Array(9).fill(true));
+
+            const coords = [];
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    coords.push([r, c]);
+                }
+            }
+            shuffle(coords);
+
+            let removedCount = 0;
+            for (let i = 0; i < coords.length; i++) {
+                if (removedCount >= targetHoles) break;
+
+                const [r, c] = coords[i];
+                const backup = userGrid[r][c];
+
+                // Haal cijfer tijdelijk weg
+                userGrid[r][c] = 0;
+
+                // Maak een kopie om te testen hoeveel oplossingen er zijn
+                const testGrid = userGrid.map(row => [...row]);
+                if (countSolutions(testGrid) === 1) {
+                    // Unieke oplossing! Definitief weghalen
+                    givenGrid[r][c] = false;
+                    removedCount++;
+                } else {
+                    // Meerdere oplossingen mogelijk! Zet cijfer terug
+                    userGrid[r][c] = backup;
+                }
+            }
+
+            activeNumber = 1;
+            selectedCell = null;
+            winBanner.classList.remove('show');
+            render();
+        }
+
+        function render() {
+            const completedSet = getCompletedNumbers();
+            updateNumberBar(completedSet);
+
+            tableEl.innerHTML = '';
+
+            for (let r = 0; r < 9; r++) {
+                const tr = document.createElement('tr');
+                for (let c = 0; c < 9; c++) {
+                    const td = document.createElement('td');
+                    const val = userGrid[r][c];
+
+                    const boxIndex = Math.floor(r / 3) + Math.floor(c / 3);
+                    if (boxIndex % 2 === 1) {
+                        td.classList.add('box-alt');
+                    }
+
+                    if (val !== 0) {
+                        td.textContent = val;
+                        if (!isValid(userGrid, r, c, val)) {
+                            td.classList.add('invalid');
+                        } else if (
+                            activeNumber !== null &&
+                            activeNumber > 0 &&
+                            val === activeNumber &&
+                            !completedSet.has(val)
+                        ) {
+                            td.classList.add('highlight-same');
+                        }
+                    }
+
+                    if (givenGrid[r][c]) {
+                        td.classList.add('given');
+                    } else {
+                        if (selectedCell && selectedCell[0] === r && selectedCell[1] === c) {
+                            td.classList.add('selected');
+                        }
+                        td.onclick = () => handleCellClick(r, c);
+                    }
+                    tr.appendChild(td);
+                }
+                tableEl.appendChild(tr);
+            }
+            checkComplete();
+        }
+
+        function handleCellClick(r, c) {
+            if (activeNumber === null) return;
+
+            if (activeNumber === 0) {
+                userGrid[r][c] = 0;
+            } else {
+                userGrid[r][c] = userGrid[r][c] === activeNumber ? 0 : activeNumber;
+            }
+            render();
+        }
+
+
+        function selectNumber(num) {
+            const completedSet = getCompletedNumbers();
+            if (num > 0 && completedSet.has(num)) return;
+
+            activeNumber = num;
+            selectedCell = null;
+            render();
+        }
+
+
+        document.querySelectorAll('.num-item').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectNumber(parseInt(btn.dataset.num, 10));
+            });
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key >= '1' && e.key <= '9') {
+                selectNumber(parseInt(e.key, 10));
+            } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0' || e.key.toLowerCase() === 'x') {
+                selectNumber(0);
+            }
+        });
+
+        function checkComplete() {
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    const val = userGrid[r][c];
+                    if (val === 0 || !isValid(userGrid, r, c, val)) return;
+                }
+            }
+            var ojoos = ['Whoohoo', 'Wonderful', 'Spectacular', 'Marvelous', 'Outstanding', 'Remarkable', 'Shazam', 'Impressive', 'Great', 'Well done', 'Fabulous', 'Clever', 'Dazzling', 'Fantastic', 'Excellent', 'Nice', 'Super', 'Awesome', 'Ojoo', 'Brilliant', 'Splendid', 'Exceptional', 'Magnificent', 'Yay'];
+            var ran = Math.floor(Math.random() * 24);
+            winBanner.innerHTML = " 👍 " + ojoos[ran] + "! Tap for next →";
+            winBanner.classList.add('show');
+        }
+
+        function autoSolve() {
+            userGrid = solution.map(row => [...row]);
+            selectedCell = null;
+            render();
+        }
+
+        function giveHint() {
+            let candidates = [];
+
+            // 1. Als er een nummer actief is: zoek vakjes waar dát nummer nog ontbreekt (of fout staat)
+            if (activeNumber) {
+                for (let r = 0; r < 9; r++) {
+                    for (let c = 0; c < 9; c++) {
+                        if (solution[r][c] === activeNumber && userGrid[r][c] !== activeNumber) {
+                            candidates.push({
+                                r,
+                                c
+                            });
+                        }
+                    }
+                }
+            }
+
+            // 2. Fallback: geen nummer gekozen, of alle plekken voor dit nummer zijn al goed?
+            // Zoek dan een willekeurig ander vakje dat nog niet klopt.
+            if (candidates.length === 0) {
+                for (let r = 0; r < 9; r++) {
+                    for (let c = 0; c < 9; c++) {
+                        if (userGrid[r][c] !== solution[r][c]) {
+                            candidates.push({
+                                r,
+                                c
+                            });
+                        }
+                    }
+                }
+            }
+
+            // 3. Kies een willekeurige plek uit de gevonden opties en vul het juiste cijfer in
+            if (candidates.length > 0) {
+                const {
+                    r,
+                    c
+                } = candidates[Math.floor(Math.random() * candidates.length)];
+                userGrid[r][c] = solution[r][c];
+                selectedCell = {
+                    r,
+                    c
+                }; // Optioneel: markeer het vakje even zodat de speler ziet waar het kwam
+                render();
+            }
+        }
+
+        function initSudoku() {
+            const headerSelect = document.querySelector('header.ray-header select');
+            if (headerSelect) {
+                headerSelect.addEventListener('change', newGame);
+            }
+            newGame();
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initSudoku);
+        } else {
+            initSudoku();
+        }
+    </script>
+</body>
+
+</html>

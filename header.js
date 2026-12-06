@@ -2,65 +2,107 @@
   function initGameHeader() {
     if (document.querySelector('header.ray-header')) return;
 
-    const header   = document.createElement("header");
-    const level    = document.createElement("level");
-	const svg = document.getElementById('svg')
-    const titleEl  = document.createElement("span");
-    const rightBox = document.createElement("div");
-    const time     = document.createElement("time");
-    const clockBox = document.createElement("span");
-    const headerColor = "#888888"; // Kies hier #cccccc (lichtgrijs) of #ffffff (wit)
+    const header      = document.createElement("header");
+    const level       = document.createElement("level");
+    const titleEl     = document.createElement("span");
+    const backBtn     = document.createElement("a");
+    const titleText   = document.createElement("span");
+    const rightBox    = document.createElement("div");
+    const time        = document.createElement("time");
+    const clockBox    = document.createElement("span");
+    const headerColor = "#888888";
 
     header.className = "ray-header";
     header.style.cssText = `
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  padding: 8px 16px;
-  border-bottom: 1px solid #4a4a4a;
-  color: ${headerColor} !important;
-  font-family: sans-serif;
-  font-size: 15px;
-  box-sizing: border-box;
-  flex-shrink: 0;
-gap:0;
-`;
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      padding: 8px 16px;
+      border-bottom: 1px solid #4a4a4a;
+      color: ${headerColor} !important;
+      font-family: sans-serif;
+      font-size: 15px;
+      box-sizing: border-box;
+      flex-shrink: 0;
+    `;
 
-level.style.cssText = `
-  color: ${headerColor} !important;
-`;
-titleEl.style.cssText = `
-  position: absolute !important;
-  left: 50% !important;
-  transform: translateX(-50%) !important;
-  width: auto !important;
-  max-width: none !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  font-weight: 500 !important;
-  white-space: nowrap !important;
-  color: ${headerColor} !important;
-`;
+    level.style.cssText = `color: ${headerColor} !important;`;
 
-rightBox.style.cssText = `
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: ${headerColor} !important;
-`;
+    titleEl.style.cssText = `
+      position: absolute !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 8px !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      font-weight: 500 !important;
+      white-space: nowrap !important;
+      color: ${headerColor} !important;
+    `;
 
-    time.style.cssText     = `color:${headerColor} !important;`;
+    // Terug-pijl naar het hoofdmenu
+    backBtn.href = "index.html";
+    backBtn.textContent = "←";
+    backBtn.title = "Back to Menu";
+    backBtn.style.cssText = `
+      color: ${headerColor} !important;
+      text-decoration: none;
+      font-size: 18px;
+      line-height: 1;
+      padding: 2px 6px;
+      cursor: pointer;
+    `;
+
+    titleText.textContent = document.title || "";
+    titleEl.append(backBtn, titleText);
+
+    // Dropdown alleen tonen als <body data-has-levels="true"> is ingesteld
+    if (document.body.dataset.hasLevels === "true") {
+      const select = document.createElement("select");
+      const options = [
+        { value: "easy", label: "Easy" },
+        { value: "medium", label: "Medium" },
+        { value: "hard", label: "Hard" }
+      ];
+
+      select.style.cssText = `
+        background: transparent;
+        width: auto;
+        border: none;
+        color: ${headerColor} !important;
+        font-family: inherit;
+        font-size: 15px;
+        padding: 2px 4px;
+        outline: none;
+        cursor: pointer;
+      `;
+
+      options.forEach((opt) => {
+        const optionEl = document.createElement("option");
+        optionEl.value = opt.value;
+        optionEl.textContent = opt.label;
+        optionEl.style.backgroundColor = "#333333";
+        optionEl.style.color = "#ffffff";
+        select.append(optionEl);
+      });
+
+      titleEl.append(select);
+    }
+
+    rightBox.style.cssText = `
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: ${headerColor} !important;
+    `;
+
+    time.style.cssText = `color:${headerColor} !important;`;
     clockBox.style.cssText = `display:flex; align-items:center; color:${headerColor} !important;`;
-    // Maak een functie waarmee elk spel een eigen <select> in het midden kan zetten
 
-    // Zet de paginatitel in het midden
-    titleEl.textContent = document.title || "";
-
-    // Analoge klok SVG
     clockBox.innerHTML = `
       <svg width="32" height="32" viewBox="0 0 18 18" aria-label="Analoge klok">
         <circle cx="9" cy="9" r="8" fill="none" stroke="currentColor" stroke-width="1.2" />
@@ -74,38 +116,33 @@ rightBox.style.cssText = `
       </svg>
     `;
 
-    rightBox.append(time);
-    rightBox.append(clockBox);
-    header.append(level);
-    header.append(titleEl);
-    header.append(rightBox);
+    rightBox.append(time, clockBox);
+    header.append(level, titleEl, rightBox);
     document.body.prepend(header);
-	const im = `<div style="display: inline-flex; align-items: center; gap: 8px;">
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M16 1.5 L5 13.5 H12 L8 22.5 L19 10.5 H12 Z"></path>
-  </svg>
-  <span class="svg" style="margin-left:-5px;"></span>
-</div>`;
 
-	 // Batterijstatus veilig ophalen (crashing in HopWeb voorkomen)
+    const im = `<div style="display: inline-flex; align-items: center; gap: 8px;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M16 1.5 L5 13.5 H12 L8 22.5 L19 10.5 H12 Z"></path>
+      </svg>
+      <span class="svg" style="margin-left:-5px;"></span>
+    </div>`;
+
     if (typeof navigator.getBattery === "function") {
       navigator.getBattery().then((battery) => {
         function updateLevelInfo() {
           level.innerHTML = im;
-		  document.querySelector('.svg').innerHTML = `${Math.round(battery.level * 100)}%`;
+          document.querySelector('.svg').innerHTML = `${Math.round(battery.level * 100)}%`;
         }
         updateLevelInfo();
         battery.addEventListener("levelchange", updateLevelInfo);
       }).catch(() => {});
     } else {
-          level.innerHTML = im;
-		  document.querySelector('.svg').innerHTML = 'Level';
+      level.innerHTML = im;
+      document.querySelector('.svg').innerHTML = 'Level';
     }
 
-    // Vloeiende analoge klok animatie
     const hourHand   = clockBox.querySelector('#hour-hand');
     const minuteHand = clockBox.querySelector('#minute-hand');
-
 
     function updateSmoothClock() {
       const now     = new Date();
@@ -116,7 +153,6 @@ rightBox.style.cssText = `
 
       hourHand.setAttribute('transform', `rotate(${hours * 30} 9 9)`);
       minuteHand.setAttribute('transform', `rotate(${minutes * 6} 9 9)`);
-
 
       requestAnimationFrame(updateSmoothClock);
     }

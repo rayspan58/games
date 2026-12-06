@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tectonic</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #333333;
+            color: #b0b0b0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        main {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 24px;
+            margin: auto;
+            padding: 12px;
+        }
+
+        .number-bar {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .num-item {
+            background: none;
+            border: none;
+            color: #cccccc;
+            font-size: 26px;
+            font-weight: 400;
+            cursor: pointer;
+            padding: 4px 6px;
+            transition: color 0.15s;
+        }
+
+        .num-item:hover {
+            color: #ffffff;
+        }
+
+        .num-item.active {
+            color: #9ccc3c;
+            font-weight: 600;
+        }
+
+        /* Rooster met buitenlijn exact gelijk aan de plaatgrenzen */
+        table#suguru {
+            border-collapse: collapse;
+            background-color: #3a3a3a;
+        }
+
+        table#suguru td {
+            text-align: center;
+            font-weight: 400;
+            color: #9e9e9e;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            cursor: pointer;
+            transition: background-color 0.15s;
+        }
+
+        /* Plaatgrenzen + buitenranden (1px solid rgba(255, 255, 255, 0.45)) */
+        table#suguru td.border-top,
+        table#suguru tr:first-child td {
+            border-top: 1px solid rgba(255, 255, 255, 0.45);
+        }
+
+        table#suguru td.border-bottom,
+        table#suguru tr:last-child td {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.45);
+        }
+
+        table#suguru td.border-left,
+        table#suguru tr td:first-child {
+            border-left: 1px solid rgba(255, 255, 255, 0.45);
+        }
+
+        table#suguru td.border-right,
+        table#suguru tr td:last-child {
+            border-right: 1px solid rgba(255, 255, 255, 0.45);
+        }
+
+        table#suguru td.given {
+            cursor: default;
+        }
+
+        table#suguru td.invalid {
+            color: #ef5350 !important;
+            background-color: rgba(239, 83, 80, 0.15);
+        }
+
+        .bottom-actions {
+            display: flex;
+            gap: 24px;
+            align-items: center;
+        }
+
+        .action-link {
+            background: none;
+            border: none;
+            color: #888888;
+            font-size: 14px;
+            cursor: pointer;
+            padding: 4px 8px;
+            transition: color 0.2s;
+        }
+
+        .action-link:hover {
+            color: #ffffff;
+        }
+
+        .copyright {
+            position: fixed;
+            left: 16px;
+            bottom: 24px;
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+            font-size: 12px;
+            color: #777777;
+            letter-spacing: 0.5px;
+        }
+
+        .win-banner {
+            position: fixed;
+            bottom: 24px;
+            color: goldenrod;
+            padding: 8px 20px;
+            font-size: 18px;
+            font-weight: 500;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .win-banner.show {
+            opacity: 1;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body data-has-levels="true">
+
+    <main>
+        <div class="number-bar" id="numberBar">
+            <button class="num-item active" data-num="1">1</button>
+            <button class="num-item" data-num="2">2</button>
+            <button class="num-item" data-num="3">3</button>
+            <button class="num-item" data-num="4">4</button>
+            <button class="num-item" data-num="5">5</button>
+            <button class="num-item" data-num="6">6</button>
+            <button class="num-item" data-num="7">7</button>
+            <button class="num-item" data-num="0">X</button>
+        </div>
+
+        <table id="suguru"></table>
+
+        <div class="bottom-actions">
+            <button class="action-link" onclick="newGame()">New</button>
+            <button class="action-link" onclick="autoSolve()">Auto Solve</button>
+        </div>
+    </main>
+
+    <div class="win-banner" id="winBanner" onclick="newGame()">Solved! Tap for next →</div>
+    <div class="copyright">© 2026 Rays</div>
+
+    <script src="header.js"></script>
+
+    <script>
+        const DIFFICULTY = {
+            easy: {
+                cols: 4,
+                rows: 5,
+                maxBlock: 4,
+                cellSize: 64,
+                revealRatio: 0.45
+            },
+            medium: {
+                cols: 5,
+                rows: 6,
+                maxBlock: 5,
+                cellSize: 56,
+                revealRatio: 0.38
+            },
+            hard: {
+                cols: 6,
+                rows: 8,
+                maxBlock: 7,
+                cellSize: 46,
+                revealRatio: 0.32
+            }
+        };
+
+        let COLS = 5;
+        let ROWS = 6;
+        let MAX_BLOCK = 5;
+        let CELL_SIZE = 56;
+        let REVEAL_RATIO = 0.38;
+
+        let regionGrid = [];
+        let regions = [];
+        let solution = [];
+        let userGrid = [];
+        let givenGrid = [];
+        let activeNumber = 1;
+
+        const tableEl = document.getElementById('suguru');
+        const winBanner = document.getElementById('winBanner');
+
+        function getNeighbors(r, c, diag = false) {
+            const res = [];
+            for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                    if (dr === 0 && dc === 0) continue;
+                    if (!diag && Math.abs(dr) + Math.abs(dc) > 1) continue;
+                    const nr = r + dr,
+                        nc = c + dc;
+                    if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+                        res.push([nr, nc]);
+                    }
+                }
+            }
+            return res;
+        }
+
+        function shuffle(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function buildRegions() {
+            regionGrid = Array.from({
+                length: ROWS
+            }, () => Array(COLS).fill(-1));
+            regions = [];
+            let id = 0;
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (regionGrid[r][c] !== -1) continue;
+                    const target = Math.floor(Math.random() * MAX_BLOCK) + 1;
+                    const cells = [
+                        [r, c]
+                    ];
+                    regionGrid[r][c] = id;
+
+                    while (cells.length < target) {
+                        const options = [];
+                        for (const [cr, cc] of cells) {
+                            for (const [nr, nc] of getNeighbors(cr, cc, false)) {
+                                if (regionGrid[nr][nc] === -1 && !options.some(([x, y]) => x === nr && y === nc)) {
+                                    options.push([nr, nc]);
+                                }
+                            }
+                        }
+                        if (options.length === 0) break;
+                        const [nr, nc] = options[Math.floor(Math.random() * options.length)];
+                        regionGrid[nr][nc] = id;
+                        cells.push([nr, nc]);
+                    }
+                    regions.push(cells);
+                    id++;
+                }
+            }
+        }
+
+        function isValid(grid, r, c, val) {
+            const reg = regions[regionGrid[r][c]];
+            for (const [rr, rc] of reg) {
+                if ((rr !== r || rc !== c) && grid[rr][rc] === val) return false;
+            }
+            for (const [nr, nc] of getNeighbors(r, c, true)) {
+                if (grid[nr][nc] === val) return false;
+            }
+            return true;
+        }
+
+        function fastSolve(grid, maxSteps = 4000) {
+            let steps = 0;
+
+            function backtrack() {
+                if (++steps > maxSteps) return false;
+
+                let bestR = -1,
+                    bestC = -1,
+                    bestOpts = null;
+
+                for (let r = 0; r < ROWS; r++) {
+                    for (let c = 0; c < COLS; c++) {
+                        if (grid[r][c] === 0) {
+                            const maxVal = regions[regionGrid[r][c]].length;
+                            const opts = [];
+                            for (let v = 1; v <= maxVal; v++) {
+                                if (isValid(grid, r, c, v)) opts.push(v);
+                            }
+                            if (opts.length === 0) return false;
+                            if (!bestOpts || opts.length < bestOpts.length) {
+                                bestOpts = opts;
+                                bestR = r;
+                                bestC = c;
+                            }
+                            if (bestOpts.length === 1) break;
+                        }
+                    }
+                    if (bestOpts && bestOpts.length === 1) break;
+                }
+
+                if (bestR === -1) return true;
+
+                shuffle(bestOpts);
+                for (const v of bestOpts) {
+                    grid[bestR][bestC] = v;
+                    if (backtrack()) return true;
+                    grid[bestR][bestC] = 0;
+                }
+                return false;
+            }
+
+            return backtrack();
+        }
+
+        function countSolutions(grid, limit = 2) {
+            let bestR = -1,
+                bestC = -1,
+                bestOpts = null;
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (grid[r][c] === 0) {
+                        const maxVal = regions[regionGrid[r][c]].length;
+                        const opts = [];
+                        for (let v = 1; v <= maxVal; v++) {
+                            if (isValid(grid, r, c, v)) opts.push(v);
+                        }
+                        if (opts.length === 0) return 0;
+                        if (!bestOpts || opts.length < bestOpts.length) {
+                            bestOpts = opts;
+                            bestR = r;
+                            bestC = c;
+                        }
+                        if (bestOpts.length === 1) break;
+                    }
+                }
+                if (bestOpts && bestOpts.length === 1) break;
+            }
+
+            if (bestR === -1) return 1;
+
+            let total = 0;
+            for (const v of bestOpts) {
+                grid[bestR][bestC] = v;
+                total += countSolutions(grid, limit);
+                grid[bestR][bestC] = 0;
+                if (total >= limit) return total;
+            }
+            return total;
+        }
+
+        function newGame() {
+            const headerSelect = document.querySelector('header.ray-header select');
+            const diffKey = headerSelect ? headerSelect.value : "easy";
+            const cfg = DIFFICULTY[diffKey] || DIFFICULTY.easy;
+
+            COLS = cfg.cols;
+            ROWS = cfg.rows;
+            MAX_BLOCK = cfg.maxBlock;
+            CELL_SIZE = cfg.cellSize;
+            REVEAL_RATIO = cfg.revealRatio;
+
+            let ok = false;
+            while (!ok) {
+                buildRegions();
+                const temp = Array.from({
+                    length: ROWS
+                }, () => Array(COLS).fill(0));
+                if (fastSolve(temp)) {
+                    solution = temp;
+                    ok = true;
+                }
+            }
+
+            // Start met het volledige ingevulde bord
+            userGrid = solution.map(row => [...row]);
+            givenGrid = Array.from({
+                length: ROWS
+            }, () => Array(COLS).fill(true));
+
+            // Verzamel alle vakjes en schud ze
+            const coords = [];
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    coords.push([r, c]);
+                }
+            }
+            shuffle(coords);
+
+            const totalCells = ROWS * COLS;
+            const minRevealed = Math.max(1, Math.round(totalCells * REVEAL_RATIO));
+            let currentRevealed = totalCells;
+
+            for (const [r, c] of coords) {
+                if (currentRevealed <= minRevealed) break;
+
+                const backup = userGrid[r][c];
+                userGrid[r][c] = 0;
+
+                // Controleer of er nog steeds maar 1 unieke oplossing is
+                const testGrid = userGrid.map(row => [...row]);
+                if (countSolutions(testGrid) === 1) {
+                    givenGrid[r][c] = false;
+                    currentRevealed--;
+                } else {
+                    // Meerdere oplossingen mogelijk: cijfer terugzetten
+                    userGrid[r][c] = backup;
+                }
+            }
+
+            winBanner.classList.remove('show');
+            render();
+        }
+
+        function render() {
+            tableEl.innerHTML = '';
+
+            for (let r = 0; r < ROWS; r++) {
+                const tr = document.createElement('tr');
+                for (let c = 0; c < COLS; c++) {
+                    const td = document.createElement('td');
+                    td.style.width = CELL_SIZE + 'px';
+                    td.style.height = CELL_SIZE + 'px';
+                    td.style.fontSize = Math.round(CELL_SIZE * 0.43) + 'px';
+
+                    const id = regionGrid[r][c];
+
+                    if (r > 0 && regionGrid[r - 1][c] !== id) td.classList.add('border-top');
+                    if (r < ROWS - 1 && regionGrid[r + 1][c] !== id) td.classList.add('border-bottom');
+                    if (c > 0 && regionGrid[r][c - 1] !== id) td.classList.add('border-left');
+                    if (c < COLS - 1 && regionGrid[r][c + 1] !== id) td.classList.add('border-right');
+
+                    const val = userGrid[r][c];
+                    if (val !== 0) {
+                        td.textContent = val;
+                        if (!isValid(userGrid, r, c, val)) {
+                            td.classList.add('invalid');
+                        }
+                    }
+
+                    if (givenGrid[r][c]) {
+                        td.classList.add('given');
+                    } else {
+                        td.onclick = () => handleCellClick(r, c);
+                    }
+                    tr.appendChild(td);
+                }
+                tableEl.appendChild(tr);
+            }
+            checkComplete();
+        }
+
+        // Pure number-first: vult direct het gekozen cijfer in bij tikken op een cel
+        function handleCellClick(r, c) {
+            if (activeNumber === null) return;
+
+            const maxAllowed = regions[regionGrid[r][c]].length;
+            if (activeNumber === 0) {
+                userGrid[r][c] = 0;
+            } else if (activeNumber <= maxAllowed) {
+                userGrid[r][c] = userGrid[r][c] === activeNumber ? 0 : activeNumber;
+            }
+            render();
+        }
+
+        // Selecteert alleen het actieve cijfer, zonder cellen te wijzigen
+        function selectNumber(num) {
+            activeNumber = num;
+            document.querySelectorAll('.num-item').forEach(btn => {
+                btn.classList.toggle('active', parseInt(btn.dataset.num, 10) === num);
+            });
+        }
+
+        document.querySelectorAll('.num-item').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectNumber(parseInt(btn.dataset.num, 10));
+            });
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key >= '1' && e.key <= '7') {
+                selectNumber(parseInt(e.key, 10));
+            } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0' || e.key.toLowerCase() === 'x') {
+                selectNumber(0);
+            }
+        });
+
+        function checkComplete() {
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const val = userGrid[r][c];
+                    if (val === 0 || !isValid(userGrid, r, c, val)) return;
+                }
+            }
+
+
+            console.log("Won");
+            var ojoos = ['Whoohoo', 'Wonderful', 'Spectacular', 'Marvelous', 'Outstanding', 'Remarkable', 'Shazam', 'Impressive', 'Great', 'Well done', 'Fabulous', 'Clever', 'Dazzling', 'Fantastic', 'Excellent', 'Nice', 'Super', 'Awesome', 'Ojoo', 'Brilliant', 'Splendid', 'Exceptional', 'Magnificent', 'Yay'];
+            var ran = Math.floor(Math.random() * 24);
+            winBanner.innerHTML = " 👍 " + ojoos[ran] + "! Tap for next →";
+            winBanner.classList.add('show');
+        }
+
+        function autoSolve() {
+            const currentAttempt = userGrid.map(row => [...row]);
+            if (fastSolve(currentAttempt, 6000)) {
+                userGrid = currentAttempt;
+            } else {
+                userGrid = solution.map(row => [...row]);
+            }
+            render();
+        }
+
+        // Event delegation voor de header dropdown
+        document.addEventListener('change', (e) => {
+            if (e.target && e.target.matches('header.ray-header select')) {
+                newGame();
+            }
+        });
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', newGame);
+        } else {
+            newGame();
+        }
+    </script>
+</body>
+
+</html>

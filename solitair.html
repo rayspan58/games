@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solitaire</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #333333;
+            color: #b0b0b0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        main {
+            width: 100%;
+            max-width: 680px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 12px 14px 44px 14px;
+            gap: 14px;
+            overflow: hidden;
+        }
+
+        .top-row {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 6px;
+            width: 100%;
+        }
+
+        .tableau-row {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 6px;
+            width: 100%;
+            flex: 1;
+        }
+
+        .pile {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 2.5 / 3.5;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 5px;
+            background-color: rgba(255, 255, 255, 0.03);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .tableau-col {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        .tableau-col .empty-slot {
+            width: 100%;
+            aspect-ratio: 2.5 / 3.5;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 5px;
+        }
+
+        .pile-placeholder {
+            font-size: clamp(14px, 3vw, 22px);
+            color: rgba(255, 255, 255, 0.2);
+            pointer-events: none;
+        }
+
+        /* CSS Speelkaarten in zacht ivoor */
+        .card {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            aspect-ratio: 2.5 / 3.5;
+            border-radius: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            background-color: #d6cfc2;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 3px 4px;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+            transition: transform 0.1s;
+        }
+
+        .card.red {
+            color: #b72b2b;
+        }
+
+        .card.black {
+            color: #222222;
+        }
+
+        .card.face-down {
+            background-color: #3d3d3d;
+            border-color: rgba(255, 255, 255, 0.35);
+            background-image: repeating-linear-gradient(45deg,
+                    rgba(255, 255, 255, 0.04) 0px,
+                    rgba(255, 255, 255, 0.04) 4px,
+                    transparent 4px,
+                    transparent 8px);
+            cursor: default;
+        }
+
+        /* Korte rode flits als een kaart nergens heen kan */
+        .card.shake {
+            animation: shake 0.25s ease;
+            border-color: #ef5350;
+        }
+
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            25% {
+                transform: translateX(-3px);
+            }
+
+            75% {
+                transform: translateX(3px);
+            }
+        }
+
+        .card-corner {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            box-sizing: border-box;
+            /* Zorgt dat padding de breedte niet oprekt */
+            line-height: 1.0;
+            /* Minimaal 15px op een kleine telefoon, schaalt mee via 4.2vw, maximaal 22px op tablet */
+            font-size: clamp(15px, 4.2vw, 22px);
+            font-weight: 900;
+        }
+
+        .card-center {
+            position: absolute;
+            top: 64%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: clamp(24px, 3.8vw, 36px);
+            line-height: 1;
+            pointer-events: none;
+        }
+
+
+        .bottom-bar {
+            position: fixed;
+            bottom: 10px;
+            display: flex;
+            gap: 22px;
+            align-items: center;
+            z-index: 50;
+        }
+
+        .action-link {
+            background: none;
+            border: none;
+            color: #888888;
+            font-size: 14px;
+            cursor: pointer;
+            padding: 4px 8px;
+            transition: color 0.2s;
+        }
+
+        .action-link:hover:not(:disabled) {
+            color: #ffffff;
+        }
+
+        .action-link:disabled {
+            color: #555555;
+            cursor: default;
+        }
+
+        .moves-text {
+            font-size: 14px;
+            color: #888888;
+        }
+
+        .copyright {
+            position: fixed;
+            left: 16px;
+            bottom: 24px;
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+            font-size: 12px;
+            color: #777777;
+            letter-spacing: 0.5px;
+        }
+
+        .win-banner {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+			width: max-content;
+    		max-width: 90vw;
+    		text-align: center;
+            color: goldenrod;
+            padding: 12px;
+            font-size: 18px;
+            font-weight: 500;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            z-index: 100;
+        }
+
+        .win-banner.show {
+            opacity: 1;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <main>
+        <!-- Foundations links, Waste en trekstapel rechts voor rechtshandigen -->
+        <div class="top-row">
+            <div class="pile foundation"><span class="pile-placeholder">♠</span></div>
+            <div class="pile foundation"><span class="pile-placeholder">♥</span></div>
+            <div class="pile foundation"><span class="pile-placeholder">♣</span></div>
+            <div class="pile foundation"><span class="pile-placeholder">♦</span></div>
+            <div style="pointer-events: none;"></div>
+            <div class="pile" id="wastePile"></div>
+            <div class="pile" id="stockPile" onclick="drawStock()">
+                <span class="pile-placeholder">↻</span>
+            </div>
+        </div>
+
+        <div class="tableau-row" id="tableauRow"></div>
+    </main>
+
+    <div class="bottom-bar">
+        <button class="action-link" onclick="newGame()">New</button>
+        <button class="action-link" id="undoBtn" onclick="undoMove()" disabled>Undo</button>
+        <span class="moves-text">Moves: <span id="movesCount">0</span></span>
+    </div>
+
+    <div class="win-banner" id="winBanner" onclick="newGame()">Hurray! Solved in <span id="winMoves">0</span> moves →</div>
+    <div class="copyright">© 2026 Rays</div>
+
+    <script src="header.js"></script>
+
+    <script>
+        const SUITS = ['♠', '♥', '♣', '♦'];
+        const VALUES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
+        let stock = [];
+        let waste = [];
+        let foundations = [
+            [],
+            [],
+            [],
+            []
+        ];
+        let tableau = [
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            []
+        ];
+        let history = [];
+        let moves = 0;
+
+        const stockEl = document.getElementById('stockPile');
+        const wasteEl = document.getElementById('wastePile');
+        const foundationEls = document.querySelectorAll('.foundation');
+        const tableauRowEl = document.getElementById('tableauRow');
+        const movesEl = document.getElementById('movesCount');
+        const undoBtn = document.getElementById('undoBtn');
+        const winBanner = document.getElementById('winBanner');
+
+        function isRed(suit) {
+            return suit === '♥' || suit === '♦';
+        }
+
+        // Supersnelle controleur die op de achtergrond checkt of een deck 100% winbaar is
+        function isDeckSolvable(initialTableau, initialStock) {
+            const visited = new Set();
+            let queue = [{
+                score: 0,
+                state: {
+                    stock: initialStock.map(c => ({
+                        ...c
+                    })),
+                    waste: [],
+                    foundations: [
+                        [],
+                        [],
+                        [],
+                        []
+                    ],
+                    tableau: initialTableau.map(col => col.map(c => ({
+                        ...c
+                    })))
+                }
+            }];
+
+            let iterations = 0;
+            const maxIterations = 4000; // Kost slechts ~15ms op een tablet
+
+            while (queue.length > 0 && iterations < maxIterations) {
+                iterations++;
+                queue.sort((a, b) => a.score - b.score);
+                const current = queue.shift();
+                const st = current.state;
+
+                // Gewonnen? Dan is het deck 100% oplosbaar!
+                const solved = st.foundations.reduce((s, p) => s + p.length, 0);
+                if (solved === 52) return true;
+
+                const key = `${st.stock.length}#${st.waste.length}#${solved}#` +
+                    st.tableau.map(col => col.map(c => (c.faceUp ? 'U' : 'D') + c.suit + c.value).join('')).join('|');
+
+                if (visited.has(key)) continue;
+                visited.add(key);
+
+                // Hulpfunctie om een kopie te maken
+                const clone = () => ({
+                    stock: st.stock.map(c => ({
+                        ...c
+                    })),
+                    waste: st.waste.map(c => ({
+                        ...c
+                    })),
+                    foundations: st.foundations.map(p => p.map(c => ({
+                        ...c
+                    }))),
+                    tableau: st.tableau.map(col => col.map(c => ({
+                        ...c
+                    })))
+                });
+
+                const nextStates = [];
+
+                // 1. Waste -> Foundation
+                if (st.waste.length > 0) {
+                    const c = st.waste[st.waste.length - 1];
+                    const fIdx = SUITS.indexOf(c.suit);
+                    const fPile = st.foundations[fIdx];
+                    if ((fPile.length === 0 && c.value === 1) || (fPile.length > 0 && c.value === fPile[fPile.length - 1].value + 1)) {
+                        const n = clone();
+                        n.foundations[fIdx].push(n.waste.pop());
+                        nextStates.push(n);
+                    }
+                }
+
+                // 2. Tableau -> Foundation
+                for (let col = 0; col < 7; col++) {
+                    const pile = st.tableau[col];
+                    if (pile.length === 0) continue;
+                    const c = pile[pile.length - 1];
+                    const fIdx = SUITS.indexOf(c.suit);
+                    const fPile = st.foundations[fIdx];
+                    if ((fPile.length === 0 && c.value === 1) || (fPile.length > 0 && c.value === fPile[fPile.length - 1].value + 1)) {
+                        const n = clone();
+                        n.foundations[fIdx].push(n.tableau[col].pop());
+                        if (n.tableau[col].length > 0) n.tableau[col][n.tableau[col].length - 1].faceUp = true;
+                        nextStates.push(n);
+                    }
+                }
+
+                // 3. Waste -> Tableau
+                if (st.waste.length > 0) {
+                    const c = st.waste[st.waste.length - 1];
+                    for (let tCol = 0; tCol < 7; tCol++) {
+                        const tPile = st.tableau[tCol];
+                        if ((tPile.length === 0 && c.value === 13) || (tPile.length > 0 && tPile[tPile.length - 1].color !== c.color && tPile[tPile.length - 1].value === c.value + 1)) {
+                            const n = clone();
+                            n.tableau[tCol].push(n.waste.pop());
+                            nextStates.push(n);
+                        }
+                    }
+                }
+
+                // 4. Tableau -> Tableau
+                for (let fCol = 0; fCol < 7; fCol++) {
+                    const pile = st.tableau[fCol];
+                    for (let idx = 0; idx < pile.length; idx++) {
+                        if (!pile[idx].faceUp) continue;
+                        const lead = pile[idx];
+                        if (idx === 0 && lead.value === 13) continue;
+
+                        for (let tCol = 0; tCol < 7; tCol++) {
+                            if (fCol === tCol) continue;
+                            const tPile = st.tableau[tCol];
+                            if ((tPile.length === 0 && lead.value === 13) || (tPile.length > 0 && tPile[tPile.length - 1].color !== lead.color && tPile[tPile.length - 1].value === lead.value + 1)) {
+                                const n = clone();
+                                const moving = n.tableau[fCol].splice(idx);
+                                if (n.tableau[fCol].length > 0) n.tableau[fCol][n.tableau[fCol].length - 1].faceUp = true;
+                                n.tableau[tCol].push(...moving);
+                                nextStates.push(n);
+                            }
+                        }
+                    }
+                }
+
+                // 5. Stock trekken
+                if (st.stock.length > 0 || st.waste.length > 0) {
+                    const n = clone();
+                    if (n.stock.length > 0) {
+                        const c = n.stock.pop();
+                        c.faceUp = true;
+                        n.waste.push(c);
+                    } else {
+                        while (n.waste.length > 0) {
+                            const c = n.waste.pop();
+                            c.faceUp = false;
+                            n.stock.push(c);
+                        }
+                    }
+                    nextStates.push(n);
+                }
+
+                for (const ns of nextStates) {
+                    const fCount = ns.foundations.reduce((s, p) => s + p.length, 0);
+                    const downCount = ns.tableau.reduce((s, col) => s + col.filter(c => !c.faceUp).length, 0);
+                    queue.push({
+                        score: (52 - fCount) * 10 + downCount * 4,
+                        state: ns
+                    });
+                }
+            }
+            return false;
+        }
+
+        function createGuaranteedSolvableDeal() {
+            let attempts = 0;
+            while (attempts < 50) {
+                attempts++;
+                const deck = [];
+                for (const suit of SUITS) {
+                    for (let v = 0; v < VALUES.length; v++) {
+                        deck.push({
+                            suit,
+                            value: v + 1,
+                            label: VALUES[v],
+                            color: isRed(suit) ? 'red' : 'black',
+                            faceUp: false
+                        });
+                    }
+                }
+
+                for (let i = deck.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [deck[i], deck[j]] = [deck[j], deck[i]];
+                }
+
+                const tempTableau = [
+                    [],
+                    [],
+                    [],
+                    [],
+                    [],
+                    [],
+                    []
+                ];
+                for (let col = 0; col < 7; col++) {
+                    for (let row = 0; row <= col; row++) {
+                        const card = deck.pop();
+                        if (row === col) card.faceUp = true;
+                        tempTableau[col].push(card);
+                    }
+                }
+                const tempStock = deck;
+
+                // Test of dit 100% willekeurige deck echt uitgespeeld kan worden
+                if (isDeckSolvable(tempTableau, tempStock)) {
+                    return {
+                        tableau: tempTableau,
+                        stock: tempStock
+                    };
+                }
+            }
+            // Fallback als na 50 pogingen niets gevonden is (komt vrijwel nooit voor)
+            return createBalancedWinnableDeck();
+        }
+
+        function newGame() {
+            const deal = createGuaranteedSolvableDeal();
+
+            stock = deal.stock;
+            waste = [];
+            foundations = [
+                [],
+                [],
+                [],
+                []
+            ];
+            tableau = deal.tableau;
+            history = [];
+            moves = 0;
+            isAutoCompleting = false;
+            undoBtn.disabled = true;
+            winBanner.classList.remove('show');
+
+            render();
+        }
+
+        function saveState() {
+            history.push(JSON.stringify({
+                stock,
+                waste,
+                foundations,
+                tableau,
+                moves
+            }));
+            undoBtn.disabled = false;
+        }
+
+        function undoMove() {
+            if (history.length === 0) return;
+            const prev = JSON.parse(history.pop());
+            stock = prev.stock;
+            waste = prev.waste;
+            foundations = prev.foundations;
+            tableau = prev.tableau;
+            moves = prev.moves;
+            undoBtn.disabled = history.length === 0;
+            render();
+        }
+
+        function drawStock() {
+            if (stock.length > 0) {
+                saveState();
+                const card = stock.pop();
+                card.faceUp = true;
+                waste.push(card);
+                moves++;
+            } else if (waste.length > 0) {
+                saveState();
+                while (waste.length > 0) {
+                    const card = waste.pop();
+                    card.faceUp = false;
+                    stock.push(card);
+                }
+                moves++;
+            }
+            render();
+        }
+
+        function canMoveToFoundation(card, fIdx) {
+            const targetSuit = SUITS[fIdx];
+            if (card.suit !== targetSuit) return false;
+            const pile = foundations[fIdx];
+            if (pile.length === 0) return card.value === 1;
+            return card.value === pile[pile.length - 1].value + 1;
+        }
+
+        function canMoveToTableau(card, colIdx) {
+            const col = tableau[colIdx];
+            if (col.length === 0) return card.value === 13;
+            const topCard = col[col.length - 1];
+            return topCard.faceUp && topCard.color !== card.color && topCard.value === card.value + 1;
+        }
+
+        function flipTopTableauCard(col) {
+            const pile = tableau[col];
+            if (pile.length > 0 && !pile[pile.length - 1].faceUp) {
+                pile[pile.length - 1].faceUp = true;
+            }
+        }
+
+        function triggerShake(cardEl) {
+            if (!cardEl) return;
+            cardEl.classList.remove('shake');
+            void cardEl.offsetWidth;
+            cardEl.classList.add('shake');
+        }
+
+        function oneClickMove(e, source, col, index) {
+            e.stopPropagation();
+            const cardEl = e.currentTarget;
+
+            let movingCards = [];
+            let isSingleTopCard = false;
+
+            if (source === 'waste') {
+                if (waste.length === 0) return;
+                movingCards = [waste[waste.length - 1]];
+                isSingleTopCard = true;
+            } else if (source === 'tableau') {
+                movingCards = tableau[col].slice(index);
+                isSingleTopCard = (index === tableau[col].length - 1);
+            } else if (source === 'foundation') {
+                if (foundations[col].length === 0) return;
+                movingCards = [foundations[col][foundations[col].length - 1]];
+            }
+
+            if (movingCards.length === 0) return;
+            const leadCard = movingCards[0];
+
+            if (isSingleTopCard && source !== 'foundation') {
+                const fIdx = SUITS.indexOf(leadCard.suit);
+                if (canMoveToFoundation(leadCard, fIdx)) {
+                    saveState();
+                    if (source === 'waste') waste.pop();
+                    else {
+                        tableau[col].pop();
+                        flipTopTableauCard(col);
+                    }
+                    foundations[fIdx].push(leadCard);
+                    moves++;
+                    render();
+                    return;
+                }
+            }
+
+            const order = [];
+            const startCol = (source === 'tableau') ? (col + 1) % 7 : 0;
+            for (let i = 0; i < 7; i++) {
+                const targetCol = (startCol + i) % 7;
+                if (source === 'tableau' && targetCol === col) continue;
+                order.push(targetCol);
+            }
+
+            let targetCol = order.find(c => tableau[c].length > 0 && canMoveToTableau(leadCard, c));
+
+            if (targetCol === undefined) {
+                const alreadyAtBase = (source === 'tableau' && index === 0);
+                if (!alreadyAtBase) {
+                    targetCol = order.find(c => tableau[c].length === 0 && canMoveToTableau(leadCard, c));
+                }
+            }
+
+            if (targetCol !== undefined) {
+                saveState();
+                if (source === 'waste') {
+                    waste.pop();
+                } else if (source === 'foundation') {
+                    foundations[col].pop();
+                } else if (source === 'tableau') {
+                    tableau[col].splice(index);
+                    flipTopTableauCard(col);
+                }
+                tableau[targetCol].push(...movingCards);
+                moves++;
+                render();
+                return;
+            }
+
+            triggerShake(cardEl);
+        }
+
+        function createCardElement(card) {
+            const el = document.createElement('div');
+            el.className = 'card ' + (card.faceUp ? card.color : 'face-down');
+
+            if (card.faceUp) {
+                el.innerHTML = `
+                    <div class="card-corner">
+                        <span>${card.label}</span>
+                        <span>${card.suit}</span>
+                    </div>
+                    <div class="card-center">${card.suit}</div>
+                `;
+            }
+            return el;
+        }
+        let isAutoCompleting = false;
+
+        function checkAutoComplete() {
+            if (isAutoCompleting) return;
+
+            // Controleer ALLEEN of er nog dichte kaarten op het tableau liggen
+            const hasFaceDownCards = tableau.some(col => col.some(card => !card.faceUp));
+            if (hasFaceDownCards) return;
+
+            const totalSolved = foundations.reduce((acc, p) => acc + p.length, 0);
+            if (totalSolved === 52) return;
+
+            isAutoCompleting = true;
+
+            const autoInterval = setInterval(() => {
+                // 1. Probeer eerst een kaart vanaf het TABLEAU naar de eindstapel te verplaatsen
+                for (let col = 0; col < 7; col++) {
+                    const pile = tableau[col];
+                    if (pile.length === 0) continue;
+                    const topCard = pile[pile.length - 1];
+                    const fIdx = SUITS.indexOf(topCard.suit);
+
+                    if (canMoveToFoundation(topCard, fIdx)) {
+                        saveState();
+                        tableau[col].pop();
+                        foundations[fIdx].push(topCard);
+                        moves++;
+                        render();
+                        return;
+                    }
+                }
+
+                // 2. Probeer de bovenste kaart van WASTE naar de eindstapel te verplaatsen
+                if (waste.length > 0) {
+                    const topWaste = waste[waste.length - 1];
+                    const fIdx = SUITS.indexOf(topWaste.suit);
+
+                    if (canMoveToFoundation(topWaste, fIdx)) {
+                        saveState();
+                        waste.pop();
+                        foundations[fIdx].push(topWaste);
+                        moves++;
+                        render();
+                        return;
+                    }
+
+                    // 3. Kan waste niet naar eindstapel? Leg hem dan aan op het tableau (als dat kan)
+                    for (let col = 0; col < 7; col++) {
+                        if (canMoveToTableau(topWaste, col)) {
+                            saveState();
+                            waste.pop();
+                            tableau[col].push(topWaste);
+                            moves++;
+                            render();
+                            return;
+                        }
+                    }
+                }
+
+                // 4. Geen directe zet mogelijk? Trek een nieuwe kaart uit de stock (of draai waste om)
+                if (stock.length > 0 || waste.length > 0) {
+                    drawStock();
+                    return;
+                }
+
+                // Stop de timer als het spel is uitgespeeld
+                clearInterval(autoInterval);
+                isAutoCompleting = false;
+            }, 100);
+        }
+
+
+        function render() {
+            movesEl.textContent = moves;
+
+            // Stock (rechtsboven)
+            stockEl.innerHTML = '<span class="pile-placeholder">↻</span>';
+            if (stock.length > 0) {
+                const backCard = createCardElement({
+                    faceUp: false
+                });
+                backCard.style.cursor = 'pointer';
+                stockEl.appendChild(backCard);
+            }
+
+            // Waste (naast stock)
+            wasteEl.innerHTML = '';
+            if (waste.length > 0) {
+                const topWaste = waste[waste.length - 1];
+                const cardEl = createCardElement(topWaste);
+                cardEl.onclick = (e) => oneClickMove(e, 'waste', 0, waste.length - 1);
+                wasteEl.appendChild(cardEl);
+            }
+
+            // Foundations (linksboven)
+            foundationEls.forEach((fEl, idx) => {
+                const suit = SUITS[idx];
+                fEl.innerHTML = `<span class="pile-placeholder">${suit}</span>`;
+                const pile = foundations[idx];
+                if (pile.length > 0) {
+                    const topCard = pile[pile.length - 1];
+                    const cardEl = createCardElement(topCard);
+                    cardEl.onclick = (e) => oneClickMove(e, 'foundation', idx, pile.length - 1);
+                    fEl.appendChild(cardEl);
+                }
+            });
+
+            // Tableau
+            tableauRowEl.innerHTML = '';
+            for (let col = 0; col < 7; col++) {
+                const colEl = document.createElement('div');
+                colEl.className = 'tableau-col';
+
+                const emptySlot = document.createElement('div');
+                emptySlot.className = 'empty-slot';
+                colEl.appendChild(emptySlot);
+
+                let offset = 0;
+                tableau[col].forEach((card, idx) => {
+                    const cardEl = createCardElement(card);
+                    cardEl.style.top = offset + 'px';
+
+                    if (card.faceUp) {
+                        cardEl.onclick = (e) => oneClickMove(e, 'tableau', col, idx);
+                    }
+                    colEl.appendChild(cardEl);
+                    offset += card.faceUp ? 24 : 10;
+                });
+
+                tableauRowEl.appendChild(colEl);
+            }
+
+            const totalSolved = foundations.reduce((acc, p) => acc + p.length, 0);
+            var ojoos = ['Whoohoo', 'Wonderful', 'Spectacular', 'Marvelous', 'Outstanding', 'Remarkable', 'Shazam', 'Impressive', 'Great', 'Well done', 'Fabulous', 'Clever', 'Dazzling', 'Fantastic', 'Excellent', 'Nice', 'Super', 'Awesome', 'Ojoo', 'Brilliant', 'Splendid', 'Exceptional', 'Magnificent', 'Yay'];
+            var ran = Math.floor(Math.random() * 24);
+            winBanner.innerHTML = winBanner.innerHTML.replace("Hurray", "👍 " + ojoos[ran]);
+            if (totalSolved === 52) {
+                document.getElementById('winMoves').textContent = moves;
+                winBanner.classList.add('show');
+            } else {
+                checkAutoComplete(); // <-- Voeg deze regel toe
+            }
+
+        }
+
+        newGame();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1">
+    <meta name="title" content="Puzzles">
+    <meta name="description" content="Play world famous puzzles like wordle, hangman, yahtzee and sudoku">
+    <title>Yahtzee</title>
+    <script type="text/javascript" src="header.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #333333;
+            margin: 0;
+            padding: 0;
+            font-family: Verdana, sans-serif;
+            user-select: none;
+        }
+
+        li {
+            text-align: center;
+        }
+
+        li a {
+            text-decoration: none;
+        }
+
+        p {
+            position: fixed;
+            width: 100%;
+            text-align: center;
+            bottom: 10px;
+            color: white;
+            margin: 0;
+        }
+
+        p a {
+            color: white;
+            text-decoration: none;
+        }
+
+        .footer {
+            position: fixed;
+            left: 16px;
+            bottom: 24px;
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+            font-size: 12px;
+            color: #777777;
+            letter-spacing: 0.5px;
+        }
+
+        #dice {
+            text-align: center;
+            margin-top: 20px;
+            color: white;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            min-height: 84px;
+        }
+
+        .score {
+            text-align: center;
+            border: 0;
+            color: goldenrod;
+            width:90vw;
+            max-width:90vw;
+            font-size: 18px;
+        }
+
+        /* CSS Dobbelstenen in jouw exacte afmetingen (geen externe plaatjes meer) */
+        #dice .sp {
+            visibility: hidden;
+            display: inline-grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            width: 80px;
+            height: 80px;
+            padding: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.75);
+            border-radius: 12px;
+            background-color: ivory;
+            color: black;
+            cursor: pointer;
+            transition: opacity 0.25s, transform 0.25s;
+        }
+
+        #dice .sp.locked {
+            opacity: 0.4;
+        }
+
+        .pip {
+            width: 13px;
+            height: 13px;
+            background-color: #2b2b2b;
+            border-radius: 50%;
+            align-self: center;
+            justify-self: center;
+            opacity: 0;
+        }
+
+        .pip.show {
+            opacity: 1 !important;
+        }
+
+        .slide-in {
+            animation: slideDice 0.3s ease-out;
+        }
+
+        @keyframes slideDice {
+            0% {
+                transform: translateX(-18px);
+                opacity: 0.3;
+            }
+
+            100% {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .dyn {
+            color: gray !important;
+            text-decoration: line-through;
+        }
+
+        table {
+            position: relative;
+            width: 50%;
+            margin: auto;
+            margin-top: 15px;
+            border-collapse: collapse;
+            border: 2px solid #ccc;
+        }
+
+        tr {
+            text-align: center;
+        }
+
+        td {
+            height: 60px;
+            width: 15%;
+            font-size: 28px;
+            color: white;
+            background: #3a3a3a;
+            font-family: Verdana;
+            opacity: 0.6;
+            border-left: 1px solid gray;
+            border-top: 1px solid gray;
+        }
+
+        td:nth-child(odd) {
+            width: 35%;
+        }
+
+        td:nth-child(even) {
+            cursor: pointer;
+        }
+
+        td.blocked {
+            color: gray !important;
+            cursor: default;
+        }
+
+        button,
+        button:hover,
+        button:focus {
+            display: inline-block;
+            font-family: Verdana;
+            font-size: 14px;
+            opacity: 0.6;
+            color: white;
+            outline: 0;
+            width: 20%;
+            min-width: 120px;
+            padding: 10px;
+            border-radius: 20px;
+            border: 2px solid white;
+            background-color: transparent;
+            cursor: pointer;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        @media screen and (max-width: 500px) {
+            #dice .sp {
+                width: 60px;
+                height: 60px;
+                padding: 7px;
+                border-radius: 10px;
+
+            }
+
+            .pip {
+                width: 10px;
+                height: 10px;
+            }
+
+            table {
+                width: 98%;
+                margin-top: 20px;
+            }
+
+            td {
+                font-size: 18px;
+                height: 56px;
+            }
+
+            #dice {
+                margin-top: 14px;
+                gap: 16px;
+            }
+
+            button {
+                margin-bottom: 30px;
+            }
+
+            p {
+                bottom: 0px;
+            }
+        }
+
+        @media screen and (min-width: 642px) {
+            table {
+                margin-top: 30px;
+                width: 90%;
+                max-width: 750px;
+            }
+
+            td {
+                font-size: 24px;
+                height: 68px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="content">
+        <table>
+            <tr>
+                <td class="fixed">1</td>
+                <td id="1"></td>
+                <td class="fixed">3 of a kind</td>
+                <td id="3ok"></td>
+            </tr>
+            <tr>
+                <td class="fixed">2</td>
+                <td id="2"></td>
+                <td class="fixed">4 of a kind</td>
+                <td id="4ok"></td>
+            </tr>
+            <tr>
+                <td class="fixed">3</td>
+                <td id="3"></td>
+                <td class="fixed">Full House</td>
+                <td id="fh"></td>
+            </tr>
+            <tr>
+                <td class="fixed">4</td>
+                <td id="4"></td>
+                <td class="fixed">Small straight</td>
+                <td id="ss"></td>
+            </tr>
+            <tr>
+                <td class="fixed">5</td>
+                <td id="5"></td>
+                <td class="fixed">Large straight</td>
+                <td id="bs"></td>
+            </tr>
+            <tr>
+                <td class="fixed">6</td>
+                <td id="6"></td>
+                <td class="fixed">Yahtzee</td>
+                <td id="yahtzee"></td>
+            </tr>
+            <tr>
+                <td class="fixed dyno">Bonus</td>
+                <td id="bonus"></td>
+                <td class="fixed">Chance</td>
+                <td id="chance"></td>
+            </tr>
+        </table>
+
+        <div id="dice">
+            <span class="sp"></span>
+            <span class="sp"></span>
+            <span class="sp"></span>
+            <span class="sp"></span>
+            <span class="sp"></span>
+        </div>
+
+        <p><button id="scramble">Roll</button></p>
+    </div>
+    <div class="footer">© <span id="year"></span>&nbsp;Rays</div>
+
+    <script>
+        document.getElementById("year").textContent = new Date().getFullYear();
+
+        const PIP_MAP = {
+            1: "4",
+            2: "0,8",
+            3: "0,4,8",
+            4: "0,2,6,8",
+            5: "0,2,4,6,8",
+            6: "0,2,3,5,6,8"
+        };
+
+
+        if (localStorage.getItem('highScore') === null) {
+            localStorage.setItem('highScore', 0);
+        }
+
+        const numbs = [1, 2, 3, 4, 5, 6];
+        const een = document.getElementById("1"),
+            twee = document.getElementById("2"),
+            drie = document.getElementById("3"),
+            vier = document.getElementById("4"),
+            vijf = document.getElementById("5"),
+            zes = document.getElementById("6"),
+            bonus = document.getElementById("bonus"),
+            dok = document.getElementById("3ok"),
+            vok = document.getElementById("4ok"),
+            fh = document.getElementById("fh"),
+            ss = document.getElementById("ss"),
+            bs = document.getElementById("bs"),
+            yahtzee = document.getElementById("yahtzee"),
+            chance = document.getElementById("chance"),
+            scored = document.getElementById("score");
+
+        const scrambleBtn = document.getElementById("scramble");
+        const diceSpans = document.querySelectorAll("#dice .sp");
+        const scoreCells = document.querySelectorAll("td:nth-child(even)");
+
+        let s = 0,
+            score = 0,
+            highScore = parseInt(localStorage.getItem('highScore'), 10) || 0;
+
+        // Bouw de 9 pip-stipjes in elke dobbelsteen
+        diceSpans.forEach(sp => {
+            for (let p = 0; p < 9; p++) {
+                const pip = document.createElement("div");
+                pip.className = "pip";
+                sp.appendChild(pip);
+            }
+        });
+
+        function renderDieFace(span, val, animate) {
+            span.dataset.val = val;
+            const activePips = PIP_MAP[val] ? PIP_MAP[val].split(",").map(Number) : new Array();
+            const pips = span.querySelectorAll(".pip");
+            pips.forEach((pip, idx) => {
+                pip.classList.toggle("show", activePips.includes(idx));
+            });
+
+            if (animate) {
+                span.classList.remove("slide-in");
+                void span.offsetWidth;
+                span.classList.add("slide-in");
+            }
+        }
+
+
+        scrambleBtn.addEventListener("click", function(event) {
+            if (s < 3 && (!event.detail || event.detail === 1)) {
+                let i = 0,
+                    t1 = 0,
+                    t2 = 0,
+                    t3 = 0,
+                    t4 = 0,
+                    t5 = 0,
+                    t6 = 0;
+
+                scoreCells.forEach(cell => {
+                    if (!cell.classList.contains("blocked")) {
+                        cell.classList.remove("locked");
+                        cell.style.color = "white";
+                        cell.textContent = "0";
+                    }
+                });
+
+                diceSpans.forEach(sp => {
+                    sp.style.visibility = "visible";
+                    let n;
+                    if (!sp.classList.contains("locked")) {
+                        n = numbs[Math.floor(Math.random() * numbs.length)];
+                        renderDieFace(sp, n, true);
+                    } else {
+                        n = parseInt(sp.dataset.val, 10);
+                    }
+
+                    i += n;
+                    if (n === 1) t1 += n;
+                    if (n === 2) t2 += n;
+                    if (n === 3) t3 += n;
+                    if (n === 4) t4 += n;
+                    if (n === 5) t5 += n;
+                    if (n === 6) t6 += n;
+                });
+
+                // Extra Yahtzee (+50 punten in het gekozen vakje)
+                const isCurrentYahtzee = (t1 === 5 || t2 === 10 || t3 === 15 || t4 === 20 || t5 === 25 || t6 === 30);
+                if (isCurrentYahtzee && yahtzee.classList.contains("blocked") && yahtzee.textContent.trim() !== "0") {
+                    i += 50;
+                    if (t1 === 5) t1 = 55;
+                    if (t2 === 10) t2 = 60;
+                    if (t3 === 15) t3 = 65;
+                    if (t4 === 20) t4 = 70;
+                    if (t5 === 25) t5 = 75;
+                    if (t6 === 30) t6 = 80;
+                }
+
+                if (!een.classList.contains("blocked")) een.textContent = t1;
+                if (!twee.classList.contains("blocked")) twee.textContent = t2;
+                if (!drie.classList.contains("blocked")) drie.textContent = t3;
+                if (!vier.classList.contains("blocked")) vier.textContent = t4;
+                if (!vijf.classList.contains("blocked")) vijf.textContent = t5;
+                if (!zes.classList.contains("blocked")) zes.textContent = t6;
+
+                if (!dok.classList.contains("blocked")) {
+                    dok.textContent = (t1 >= 3 || t2 >= 6 || t3 >= 9 || t4 >= 12 || t5 >= 15 || t6 >= 18) ? i : 0;
+                }
+                if (!vok.classList.contains("blocked")) {
+                    vok.textContent = (t1 >= 4 || t2 >= 8 || t3 >= 12 || t4 >= 16 || t5 >= 20 || t6 >= 24) ? i : 0;
+                }
+                if (!ss.classList.contains("blocked")) {
+                    ss.textContent = ((t1 >= 1 && t2 >= 2 && t3 >= 3 && t4 >= 4) || (t2 >= 2 && t3 >= 3 && t4 >= 4 && t5 >= 5) || (t3 >= 3 && t4 >= 4 && t5 >= 5 && t6 >= 6)) ? 30 : 0;
+                }
+                if (!bs.classList.contains("blocked")) {
+                    bs.textContent = ((t1 === 1 && t2 === 2 && t3 === 3 && t4 === 4 && t5 === 5) || (t2 === 2 && t3 === 3 && t4 === 4 && t5 === 5 && t6 === 6)) ? 40 : 0;
+                }
+                if (!fh.classList.contains("blocked")) {
+                    const hasFullHouse =
+                        ((t1 === 3) && (t2 === 4 || t3 === 6 || t4 === 8 || t5 === 10 || t6 === 12)) ||
+                        ((t2 === 6) && (t1 === 2 || t3 === 6 || t4 === 8 || t5 === 10 || t6 === 12)) ||
+                        ((t3 === 9) && (t1 === 2 || t2 === 4 || t4 === 8 || t5 === 10 || t6 === 12)) ||
+                        ((t4 === 12) && (t1 === 2 || t2 === 4 || t3 === 6 || t5 === 10 || t6 === 12)) ||
+                        ((t5 === 15) && (t1 === 2 || t2 === 4 || t3 === 6 || t4 === 8 || t6 === 12)) ||
+                        ((t6 === 18) && (t1 === 2 || t2 === 4 || t3 === 6 || t4 === 8 || t5 === 10));
+                    fh.textContent = hasFullHouse ? 25 : 0;
+                }
+                if (!yahtzee.classList.contains("blocked")) {
+                    yahtzee.textContent = isCurrentYahtzee ? 50 : 0;
+                }
+                if (!chance.classList.contains("blocked")) {
+                    chance.textContent = i;
+                }
+
+                s++;
+                if (s === 3) {
+                    scrambleBtn.style.display = "none";
+                }
+            }
+        });
+
+        // Dobbelsteen vastzetten / losmaken
+        diceSpans.forEach(sp => {
+            sp.addEventListener("click", function() {
+                this.classList.toggle("locked");
+            });
+        });
+
+        // Score vakje aanklikken (inclusief jouw Bonus-escape op de 0!)
+        scoreCells.forEach(cell => {
+            cell.addEventListener("click", function() {
+                if (this.classList.contains("blocked") || this.textContent.trim() === "") return;
+
+                if (!this.classList.contains("locked")) {
+                    this.classList.add("blocked");
+                }
+
+                // Als de speler op Bonus (0) klikt als escape: streep het woord Bonus door
+                if (this.id === "bonus") {
+                    document.querySelectorAll(".dyno").forEach(el => el.classList.add("dyn"));
+                }
+
+                diceSpans.forEach(sp => {
+                    sp.classList.remove("locked");
+                    sp.dataset.val = "";
+                    sp.style.visibility = "hidden";
+                });
+
+                scoreCells.forEach(c => {
+                    if (!c.classList.contains("blocked")) {
+                        c.classList.add("locked");
+                        c.style.color = "white";
+                        c.textContent = "0";
+                    }
+                });
+
+                // Controleer bovenste helft >= 63 voor +35 bonus
+                const upperTotal =
+                    (parseInt(een.textContent, 10) || 0) +
+                    (parseInt(twee.textContent, 10) || 0) +
+                    (parseInt(drie.textContent, 10) || 0) +
+                    (parseInt(vier.textContent, 10) || 0) +
+                    (parseInt(vijf.textContent, 10) || 0) +
+                    (parseInt(zes.textContent, 10) || 0);
+
+                if (upperTotal >= 63 && bonus.textContent === "0" && !bonus.classList.contains("blocked")) {
+                    bonus.classList.add("blocked");
+                    bonus.textContent = "35";
+                    score += 35;
+                }
+
+                score += parseInt(this.textContent, 10) || 0;
+
+                // Als alle 1 t/m 6 vol zijn en bonus nog niet behaald is, blokkeer bonus
+                const upperCells = [een, twee, drie, vier, vijf, zes];
+                if (upperCells.every(c => c.classList.contains("blocked"))) {
+                    bonus.classList.add("blocked");
+                }
+
+                // Check of het hele spel klaar is
+                const unblockedCells = Array.from(scoreCells).filter(c => !c.classList.contains("blocked"));
+                if (unblockedCells.length === 0) {
+                    scrambleBtn.classList.add("score");
+                    if (score <= highScore) {
+                        scrambleBtn.textContent = "Your score is " + score;
+                    } else {
+                        highScore = score;
+                        localStorage.setItem('highScore', score);
+                        scrambleBtn.textContent = "👍 Congrats, your new high score is " + score;
+                    }
+
+                    setTimeout(() => {
+                        scrambleBtn.textContent = "Roll";
+                    	scrambleBtn.classList.remove("score");
+                        document.querySelectorAll(".dyno").forEach(el => el.classList.remove("dyn"));
+                        scoreCells.forEach(c => {
+                            c.classList.remove("blocked", "locked");
+                            c.style.color = "white";
+                            c.textContent = "";
+                        });
+                        scrambleBtn.style.display = "inline-block";
+                    }, 4000);
+                    score = 0;
+                } else {
+                    scrambleBtn.style.display = "inline-block";
+                }
+                s = 0;
+            });
+        });
+
+        // Toetsenbord sneltoetsen (1-6 voor lock, R voor roll)
+        document.addEventListener("keyup", function(e) {
+            if (e.key > "0" && e.key < "7") {
+                diceSpans.forEach(sp => {
+                    if (sp.dataset.val === e.key && !sp.classList.contains("locked")) {
+                        sp.classList.add("locked");
+                    }
+                });
+            }
+            if (e.key === "r" || e.key === "R") {
+                scrambleBtn.click();
+            }
+        });
+    </script>
+</body>
+
+</html>

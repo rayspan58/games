@@ -1,0 +1,443 @@
+<!doctype html>
+
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1">
+    <meta name="title" content="Puzzles">
+    <meta name="description" content="Play world famous puzzles like wordle, hangman, yahtzee and sudoku">
+    <title>Hangman</title>
+
+    <script src="jquery-3.6.1.js"></script>
+    <script src="header.js"></script>
+    <style>
+        <!--
+        body,
+        html,
+        #content {
+            font-family: PoppinsSemiBold;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            user-select: none;
+            width: 100%;
+            height: 100%;
+            background: #333;
+        }
+
+        @media (orientation:portrait) {
+            body {
+                overflow: hidden;
+            }
+        }
+
+        @font-face {
+            font-family: 'PoppinsSemiBold';
+            font-style: normal;
+            font-weight: 200;
+            src: url(build/Poppins/Poppins-SemiBold.ttf);
+            unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+        }
+
+        li {
+            text-align: center;
+        }
+
+        li a {
+            text-decoration: none;
+        }
+
+        .btn-large {
+            background: url(build/icon.png) no-repeat;
+            background-size: cover;
+        }
+
+        p {
+            position: fixed;
+            width: 98%;
+            text-align: center;
+            bottom: 10px;
+            color: white;
+            margin-right: 2%;
+        }
+
+        p a {
+            color: white;
+            text-decoration: none;
+        }
+
+        .s {
+            position: fixed;
+            bottom: 55px;
+            left: -30px;
+            font-size: 14px;
+            color: #888;
+            transform: rotate(-90deg);
+        }
+
+        #keyboard {
+            text-align: center;
+        }
+
+        #keyboard span {
+            display: inline-block;
+            color: white;
+            font-size: 3em;
+        }
+
+        #keyboard .hide {
+            opacity: 0.2;
+        }
+
+        #keyboard .show {
+            color: #6b8e42;
+            font-weight: 600;
+        }
+
+        span {
+            cursor: pointer;
+            padding: .3em;
+        }
+
+        #woord,
+        #content {
+            width: 100%;
+            text-align: center;
+        }
+
+        #woord {
+            margin-bottom: 30px;
+        }
+
+        #woord span {
+            font-size: 1.5em;
+            color: ivory;
+        }
+
+        canvas {
+            margin-top: 20px;
+        }
+
+        input {
+            margin-bottom: 20px;
+            width: 80%;
+            margin-left: 10%;
+        }
+
+        #winBanner {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translate(-50%, 0);
+			width: max-content;
+    		max-width: 90vw;
+    		text-align: center;
+            color: goldenrod;
+            border: 0;
+            background:transparent;
+            font-size: 18px;
+            font-weight: 500;
+            display: none;
+            transition: opacity 0.3s;
+            z-index: 100;
+        }
+
+
+        @media screen and (max-width: 500px) {
+            #keyboard span {
+                display: inline-block;
+                color: white;
+                font-size: 28px;
+                padding: 8px;
+            }
+
+            table {
+                margin-top: 40px;
+            }
+
+            td {
+                font-size: 24px;
+                height: 52px;
+            }
+        }
+
+        @media screen and (max-height: 500px) {
+            #nr {
+                position: fixed;
+                margin-top: 0;
+                margin-left: 10%;
+            }
+        }
+
+        @media screen and (min-width: 800px) {
+            table {
+                margin-top: 40px;
+            }
+
+            body,
+            html {
+                height: 97%;
+            }
+        }
+        -->
+    </style>
+</head>
+
+<body>
+    <div id="content">
+        <canvas id="hangman" width="300" height="300"></canvas>
+        <div id="woord"></div>
+        <div id="keyboard"><span>Q</span><span>W</span><span>E</span><span>R</span><span>T</span><span>Y</span><span>U</span><span>I</span><span>O</span><span>P</span><br>
+            <span>A</span><span>S</span><span>D</span><span>F</span><span>G</span><span>H</span><span>J</span><span>K</span><span>L</span><br>
+            <span>Z</span><span>X</span><span>C</span><span>V</span><span>B</span><span>N</span><span>M</span><br>
+        </div><br>
+        <button id="winBanner"> Tap for next →</button>
+    </div>
+
+    <div class="s">© <script>
+            document.write(new Date().getFullYear())
+        </script> Rays</div>
+    <script>
+        var rand = Math.random(),
+            resetbtn = false
+
+        function removeA(arr) {
+            var what, a = arguments,
+                L = a.length,
+                ax;
+            while (L > 1 && arr.length) {
+                what = a[--L];
+                while ((ax = arr.indexOf(what)) !== -1) {
+                    arr.splice(ax, 1);
+                }
+            }
+            return arr;
+        }
+        Array.prototype.random = function() {
+            return this[Math.floor((Math.random() * this.length))];
+        }
+        const canvas = document.getElementById('hangman');
+        const context = canvas.getContext("2d");
+        const solution = document.getElementById('woord');
+        const puzzle_words = ["accordeoniste", "abandonneerde", "aanvraagdatum", "aanloopkosten", "achterstallig", "achterstanden", "achterlichtje", "actualiteiten", "afschroefbaar", "angstpsychose", "archiefkastje", "arrangementen", "autobiografie", "bakboordzijde", "banketletters", "badkamervloer", "beeldverhalen", "beeldhouwwerk", "belastingvrij", "benedenwoning", "beschuldigend", "bevruchtingen", "biljartballen", "bioscoopstoel", "boeddhistisch", "bosbouwkundig", "burgerwachten", "broedmachines", "catalogiseren", "chocolademelk", "circusolifant", "certificering", "collaborateur", "computerchips", "contactlenzen", "correspondent", "croissanterie", "cruisecontrol", "daklozenkrant", "decemberdagen", "deelrepubliek", "demonstratief", "demoralisatie", "decoupeerzaag", "dennennaalden", "detectiepoort", "dienstmaagden", "directiekamer", "doktersbezoek", "doorschakelen", "droomvakantie", "duidelijkheid", "eenheidsworst", "elektromotors", "erfelijkheden", "energiecrisis", "establishment", "experimenteel", "evangelisatie", "exportmarkten", "extravagantie", "extreemrechts", "extremistisch", "eventualiteit", "euthanasiewet", "factureringen", "faillissement", "fietsbelletje", "financierbaar", "fitnesscentra", "flashgeheugen", "fractieberaad", "frietkraampje", "fysiotherapie", "fosforesceren", "frequentatief", "galvaniserend", "garnaalvisser", "geboorterecht", "geheimschrift", "gebedsgenezer", "geheugenkaart", "gemeentemusea", "geruchtmakend", "gevangenschap", "gevolmachtigd", "gierstvlokken", "goudreinetten", "granaatappels", "graafschappen", "handelsposten", "havenplaatsen", "herfststormen", "hoendereieren", "hondenvlooien", "hooggebergten", "hoteleigenaar", "hondenscholen", "hongerstaking", "hoorzittingen", "houtspaanders", "hypnotiserend", "huishoudelijk", "huwelijksakte", "hypotheekleed", "ideologieloos", "identificatie", "implementeren", "immobilisatie", "impulsiviteit", "incassobureau", "indrukwekkend", "initiatiefwet", "injectiemotor", "inlegzooltjes", "instrumentaal", "investeringen", "invoerrechten", "jeugddetentie", "jongerenhotel", "jovialiteiten", "jeugdjournaal", "journalistiek", "johanneskruid", "kaartsystemen", "kaasgerechten", "kabelinternet", "kaderfuncties", "kamerbewoners", "kantoorruimte", "kapitaalmarkt", "kasseistroken", "kerncentrales", "kersenvlaaien", "kerstvakantie", "keuzevrijheid", "kiezersbedrog", "kinderbijslag", "kippenpootjes", "klantendienst", "klapschaatsen", "knickerbocker", "knobbelzwanen", "koffiebrander", "kolenschoppen", "koolstofatoom", "kostbaarheden", "krantenkoppen", "kwantumfysica", "lamlendigheid", "leerproblemen", "langzamerhand", "letterkundige", "levenspartner", "levensvatbaar", "lichaamsvocht", "lichtsignalen", "lijkschouwing", "lithiumatomen", "longoperaties", "loonheffingen", "luciferdoosje", "luchtvaartuig", "lusteloosheid", "luxeartikelen", "maanlandschap", "maanzaadbrood", "maatjesharing", "machtspositie", "magneetvissen", "manchetknopen", "manifestaties", "mannelijkheid", "marathonlopen", "macrobiotisch", "maximaliseren", "meelijwekkend", "melancholisch", "metabolisatie", "microcomputer", "midlifecrises", "milieuschades", "minimumniveau", "modernisering", "moslimvrouwen", "muziekfestijn", "mystificerend", "naaktstranden", "nabeschouwing", "nachtvlinders", "narcoanalyses", "narcoticateam", "naturaliseren", "nauwgezetheid", "nettovermogen", "nietsontziend", "nomadenvolken", "noodgedwongen", "noodsituaties", "normvervaging", "nutsbedrijven", "obsceniteiten", "oceaanwateren", "ochtendhumeur", "oefenvluchten", "officemanager", "omloopstijden", "omstandigheid", "omwentelingen", "onbekwaamheid", "onderschrijft", "ontoelaatbaar", "onvermurwbaar", "operatietafel", "orgelregister", "overheidsgeld", "paardenhorzel", "pacificeerden", "paddenstoelen", "paleontologie", "paniekvoetbal", "pantoffelheld", "paradijsvogel", "parkeerbeheer", "partijgenoten", "persluchtfles", "pessimistisch", "pinbetalingen", "plastificeren", "ploegendienst", "poffertjespan", "polycarbonaat", "preoccupaties", "probleemgezin", "psychoanalyse", "pyjamabroeken", "quadrofonisch", "quinoabloemen", "quizprogramma", "quotaregeling", "raadselachtig", "radiaalbanden", "radiosignalen", "reageerbuisje", "rechtspersoon", "rechtsstelsel", "reclamespotje", "rectificaties", "regularisatie", "representatie", "ridiculiseren", "rijksoverheid", "risicoanalyse", "rommelmarkten", "rotanstoeltje", "routinegebaar", "ruimteschroot", "ruitjespapier",
+            "samenlevingen", "schilderijen", "sinaasappelen", "slagroomtaart", "speelgoedauto", "stationsplein", "straatlantaarn", "tekeningetjes", "toegangsbewijs", "toeristenburo", "uitdagingetje", "uitgangspunten", "vergaderingen", "verkeersborden", "verzamelingen", "voetbalstadion", "voorbereiding", "waterleidingen", "wereldkampioen", "wintersporten", "zonnebloemolie", "zeevruchtenmix", "zomervakanties", "zandkasteeltjes"
+        ];
+        const english_words = ["razzamatazzes", "quizzicalness", "objectivizing", "clickjackings", "subjectivized", "embezzlements", "katzenjammers", "subjectivizes", "bedazzlements", "benzimidazole", "jackhammering", "quinquenniums", "quinquevalent", "equilibrizing", "quickstepping", "complexifying", "conjunctively", "croquembouche", "extemporizing", "jabberwockies", "muzzleloaders", "squeezability", "stockjobbings", "subjunctively", "unequivocably", "ventriloquize", "barmitzvahing", "communalizing", "decommunizing", "hyperimmunize", "lumberjackets", "phagocytizing", "podzolization", "quetzalcoatli", "quinquennials", "soliloquizing", "subvocalizing", "tranquilizing", "bamboozlement", "cotrimoxazole", "extravaganzas", "gyrofrequency", "hyperbolizing", "isocarboxazid", "judgmatically", "maximizations", "photooxidized", "physicalizing", "pickpocketing", "psychoanalyze", "psychologized", "quincuncially", "schizophrenic", "subjectivisms", "thymectomized", "tranquillized", "unequivocally", "yellowjackets", "acclimatizing", "carbamazepine", "clockwatching", "collectivized", "commercialize", "commoditizing", "computerizing", "contextualize", "conveyorizing", "copolymerized", "cryptozoology", "cycloheximide", "desexualizing", "disjunctively", "emblematizing", "enzymatically", "enzymological", "excommunicant", "extemporizers", "extrajudicial", "hypopharynxes", "juvenescences", "knickerbocker", "merchandizing", "methylbenzene", "municipalized", "mythologizing", "nonsubjective", "objectionably", "objectivising", "objectivistic", "officializing", "overcivilized", "pancreozymins", "parfocalizing", "phlebotomized", "phosphatizing", "photooxidizes", "polymerizable", "prequalifying", "prizefighting", "psychologizes", "thymectomizes", "tranquillizer", "tranquillizes", "unconquerably", "vasectomizing", "zombification", "zooplanktonic", "alphabetizing", "brachycephaly", "cannibalizing", "catholicizing", "chemotaxonomy", "civilianizing", "collectivizes", "communization", "componentized", "conceptualize", "conjecturable", "conjecturally", "copolymerizes", "cosmeticizing", "deemphasizing", "dichotomizing", "diphthongized", "emblazonments", "equalizations", "excommunicate", "explicatively", "externalizing", "fluphenazines", "fragmentizing", "freezeframing", "hyperglycemic", "hypoglycaemic", "hypoglycemics", "hypothesizing", "incentivizing", "judgementally", "juxtaposition", "lexicographic", "lymphographic", "magniloquence", "masculinizing", "medievalizing", "mesmerizingly", "misemphasized", "municipalizes", "nephrectomize", "nonmechanized", "overbejeweled", "overemphasize", "oxyhemoglobin", "philosophized", "phlebotomizes", "phoneticizing", "phylloquinone", "pickpocketted", "prejudicially", "propoxyphenes", "provincialize", "publicization", "quadruplicity", "quantizations", "quarterbacked", "republicanize", "semicivilized", "soliloquizers", "spatchcocking", "spitchcocking", "subjectivised", "suburbanizing", "switchbacking", "synchronizing", "tranquilizers", "unjustifiably", "vascularizing", "weltschmerzes", "xerophthalmic", "xylographical", "zoogeographic", "zooxanthellae", "zygodactylous", "achromatizing", "acquiescences", "acquiescently", "acquisitively", "approximative", "backslappings", "bellyflopping", "benzaldehydes", "benzophenones", "breathalyzing", "cherrypicking", "chlorobenzene", "churchmanship", "circularizing", "cockfightings", "componentizes"];
+        if (navigator.language == "nl-NL" || navigator.language == "nl" || navigator.language == "NL") var word = puzzle_words.random(),
+            adds;
+        else var word = english_words.random(),
+            adds;
+        console.log(word)
+        for (var i = 0; i <= word.length - 1; i++) {
+            adds = document.createElement('span')
+            adds.className = "add" + i
+            adds.innerHTML = "-"
+            solution.appendChild(adds)
+        }
+        clearCanvas = () => {
+            context.clearRect(0, 0, canvas.width, canvas.height)
+        }
+
+        Draw = (part) => {
+            switch (part) {
+                case 'gallows':
+                    context.strokeStyle = '#999';
+                    context.lineWidth = 10;
+                    context.beginPath();
+                    context.moveTo(230, 225);
+                    context.lineTo(60, 225);
+                    context.moveTo(95, 225);
+                    context.lineTo(80, 5);
+                    context.lineTo(155, 5);
+                    context.lineTo(155, 25);
+                    context.stroke();
+                    break;
+
+                case 'head':
+                    context.lineWidth = 5;
+                    context.beginPath();
+                    context.arc(155, 50, 25, 0, Math.PI * 2, true);
+                    context.closePath();
+                    context.stroke();
+                    break;
+
+                case 'body':
+                    context.beginPath();
+                    context.moveTo(155, 75);
+                    context.lineTo(155, 140);
+                    context.stroke();
+                    break;
+
+                case 'rightHarm':
+                    context.beginPath();
+                    context.moveTo(155, 85);
+                    context.lineTo(115, 100);
+                    context.stroke();
+                    break;
+
+                case 'leftHarm':
+                    context.beginPath();
+                    context.moveTo(155, 85);
+                    context.lineTo(195, 100);
+                    context.stroke();
+                    break;
+
+                case 'rightLeg':
+                    context.beginPath();
+                    context.moveTo(155, 140);
+                    context.lineTo(135, 190);
+                    context.stroke();
+                    break;
+
+                case 'rightFoot':
+                    context.beginPath();
+                    context.moveTo(137, 190);
+                    context.lineTo(125, 185);
+                    context.stroke();
+                    break;
+
+                case 'leftLeg':
+                    context.beginPath();
+                    context.moveTo(155, 140);
+                    context.lineTo(180, 190);
+                    context.stroke();
+                    break;
+
+                case 'leftFoot':
+                    context.beginPath();
+                    context.moveTo(177, 190);
+                    context.lineTo(190, 185);
+                    context.stroke();
+                    break;
+
+                case 'smile':
+                    context.clearRect(0, 0, canvas.width, canvas.height)
+                    context.strokeStyle = '#999';
+                    context.lineWidth = 8;
+                    context.beginPath();
+                    context.arc(150, 85, 50, 0, Math.PI * 2, true); // Outer circle
+                    context.stroke();
+                    context.lineWidth = 5;
+                    context.moveTo(185, 85);
+                    context.arc(150, 85, 35, 0, Math.PI, false); // Mouth (clockwise)
+                    context.moveTo(140, 75);
+                    context.arc(135, 75, 5, 0, Math.PI * 2, true); // Left eye
+                    context.moveTo(170, 75);
+                    context.arc(165, 75, 5, 0, Math.PI * 2, true); // Right eye
+                    context.stroke();
+                    break;
+                    break;
+            }
+        }
+
+        const draws = [
+            'gallows',
+            'head',
+            'body',
+            'rightHarm',
+            'leftHarm',
+            'rightLeg',
+            'leftLeg',
+            'rightFoot',
+            'leftFoot',
+        ]
+        const wins = 'smile'
+
+        var step = 0;
+
+        document.getElementById('winBanner').addEventListener('click', function() {
+            this.innerHTML = " Tap for next →";
+            this.style.display = "none";
+            clearCanvas()
+            step = 0
+            nj = ""
+            document.getElementById('woord').innerHTML = ""
+            word = puzzle_words.random();
+            end = word.length
+            for (var i = 0; i <= word.length - 1; i++) {
+                adds = document.createElement('span')
+                adds.className = "add" + i
+                adds.innerHTML = "-"
+                solution.appendChild(adds)
+            }
+            $("#keyboard span").each(function() {
+                $(this).removeClass('hide').removeClass('show');
+            });
+        })
+        var end = word.length,
+            keyC, nj = "";
+        document.addEventListener("keyup", function(e) {
+            keyC = e.key;
+            if ((e.keyCode > 64 && e.keyCode < 91) || (e.keyCode > 96 && e.keyCode < 123)) {
+                if (word.indexOf(e.key) > -1) {
+                    for (var index = word.indexOf(e.key); index >= 0; index = word.indexOf(e.key, index + 1)) {
+                        if ($('.add' + index).text() == "-") end--;
+                        $('.add' + index).text(e.key)
+                        $("#keyboard span").each(function() {
+                            if ($(this).text() == keyC.toUpperCase()) $(this).addClass('show');
+                        });
+                    }
+                } else {
+
+                    Draw(draws[step++])
+                    if (undefined === draws[step]) {
+                        $("#winBanner").prepend('<span style="color:goldenrod;">Helaas, het woord was ' + word + '<br><br></span>');
+                        $("#winBanner").show();
+                        nj = " (nou ja...)";
+                    }
+                    $("#keyboard span").each(function() {
+                        if ($(this).text() == keyC.toUpperCase()) $(this).addClass('hide');
+                    });
+                }
+            }
+            if (end == 0) {
+                var ojoos = ['Whoohoo', 'Wonderful', 'Spectacular', 'Marvelous', 'Outstanding', 'Remarkable', 'Shazam', 'Impressive', 'Great', 'Well done', 'Fabulous', 'Clever', 'Dazzling', 'Fantastic', 'Excellent', 'Nice', 'Super', 'Awesome', 'Ojoo', 'Brilliant', 'Splendid', 'Exceptional', 'Magnificent', 'Yay'];
+                var ran = Math.floor(Math.random() * 24);
+
+                $("#winBanner").prepend('<span style="color:goldenrod;">👍 ' + ojoos[ran] + '! </span>');
+                $("#winBanner").show();
+                Draw(wins);
+                removeA(puzzle_words, word);
+            }
+        });
+        $("#keyboard span").on("click", function(e) {
+            keyC = $(this).text().toLowerCase();
+            if (word.indexOf(keyC) > -1) {
+                for (var index = word.indexOf(keyC); index >= 0; index = word.indexOf(keyC, index + 1)) {
+                    if ($('.add' + index).text() == "-") end--;
+                    $('.add' + index).text(keyC)
+                    $("#keyboard span").each(function() {
+                        if ($(this).text() == keyC.toUpperCase()) $(this).addClass('show');
+                    });
+                }
+            } else {
+                Draw(draws[step++])
+                if (undefined === draws[step]) {
+                    $("#winBanner").prepend('<span style="color:goldenrod;">Helaas, het woord was ' + word + '<br><br></span>');
+                    $("#winBanner").show();
+                }
+                // alert('Helaas, het woord was '+word);
+
+                $("#keyboard span").each(function() {
+                    if ($(this).text() == keyC.toUpperCase()) $(this).addClass('hide');
+                });
+            }
+            var ojoos = ['Whoohoo', 'Wonderful', 'Spectacular', 'Marvelous', 'Outstanding', 'Remarkable', 'Shazam', 'Impressive', 'Great', 'Well done', 'Fabulous', 'Clever', 'Dazzling', 'Fantastic', 'Excellent', 'Nice', 'Super', 'Awesome', 'Ojoo', 'Brilliant', 'Splendid', 'Exceptional', 'Magnificent', 'Yay'];
+            var ran = Math.floor(Math.random() * 24);
+            if (end == 0) {
+                $("#winBanner").prepend('<span style="color:goldenrod;">👍 ' + ojoos[ran] + '! </span>');
+                $("#winBanner").show();
+                Draw(wins);
+                removeA(puzzle_words, word);
+            }
+        });
+    </script>
+</body>
+
+</html>
