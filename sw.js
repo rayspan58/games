@@ -30,3 +30,43 @@ const BESTANDEN = [
   'Buildslide.js',
   'Build/jquery-3.6.1.js'
   
+
+// 1. Installeren: sla alle bestanden uit de lijst op
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => {
+        // Slaat elk bestand los op, zodat 1 typfoutje niet de hele app blokkeert
+        return Promise.allSettled(
+          BESTANDEN.map((bestand) => cache.add(bestand))
+        );
+      })
+      .then(() => self.skipWaiting())
+  );
+});
+
+// 2. Activeren: ruim oude caches op
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys.map((key) => (key !== CACHE_NAME ? caches.delete(key) : null))
+      )
+    ).then(() => self.clients.claim())
+  );
+});
+
+// 3. Offline opvragen: geef bestanden uit de cache terug
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+
+  event.respondWith(
+    caches.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
+      return cachedResponse || fetch(event.request).catch(() => {
+        if (event.request.mode === 'navigate') {
+          return caches.match('index.html');
+        }
+      });
+    })
+  );
+});
