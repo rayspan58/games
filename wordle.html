@@ -76,7 +76,9 @@
 	var rand = Math.random(),resetbtn = false
    
    if(lang=='nl')$("#alert").html("Click <a href=wordle.html?l=en>here</a> if you want to play in English")
-	if($(window).width()>1800){
+	if (!navigator.onLine) {
+  // Speler is offline: start SpeechRecognition niet, maar toon een alternatief
+  //alert("Spraakherkenning werkt alleen met internet. Gebruik het toetsenbord.");
 		//$('br').hide();
 		$('span').each(function(){
 			if($(this).text()=="Speak")$(this).hide();
