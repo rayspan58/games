@@ -28,7 +28,7 @@
 	input:focus {outline: 0;}
 	input {background:transparent;border:0;color:#696966;font-family:Verdana;opacity:0.6 !important;font-style:italic;font-size:24px;padding:4px 0 4px 0;max-width:155px;}
 	button {display:none;font-family:Verdana;font-size:14px;opacity:0.6;color:white;width:20%;padding:10px;border-radius: 20px;border-color:#3f51b5;background-color:#3f51b5;}
-	# {position:absolute;width:98%;text-align:center;top:10px;color:white;margin-right:2%;}
+
 	p:last-child {position:fixed;width:96%;text-align:center;bottom:10px;color:white;margin-right:2%;}
 	p a {color:white;text-decoration:none;}
    .s {position:fixed;bottom:60px;left:-30px;color:#888;transform:rotate(-90deg);}
@@ -36,7 +36,7 @@
     #alert {font-size:24px;color:goldenrod;}
 	@media screen and (max-width: 500px){#keyboard span{display:inline-block;color:white;font-size:28px;padding:8px;}  #content {margin-top:40px;} table {width:98%;margin-top:10px;} td{font-size:24px;height:52px;} }
 	@media screen and (max-height: 500px) {#nr {position:fixed;margin-top:0;margin-left:10%;} p {display:none;}}
-	@media screen and (min-width: 800px){ table {width:70%;margin-top:40px;} body,html {height:97%;} #keyboard span {font-size:38px;padding:8px;} }
+	@media screen and (min-width: 800px){ table {width:60%;td{height:65px;} margin-top:10px;} body,html {height:97%;} #keyboard span {font-size:38px;padding:8px;} }
 	-->
 	</style>
     <script>let params = new URL(document.location.toString()).searchParams;var lang=params.get('l')||navigator.language.substr(0,2)</script>
@@ -75,14 +75,14 @@
   <script>
 	var rand = Math.random(),resetbtn = false
    
-   if(lang=='nl')$("#alert").html("Click <a href=index.html?l=en>here</a> if you want to play in English")
-	if($(window).width()>800){
-		$('br').hide();
+   if(lang=='nl')$("#alert").html("Click <a href=wordle.html?l=en>here</a> if you want to play in English")
+	if($(window).width()>1800){
+		//$('br').hide();
 		$('span').each(function(){
-			if($(this).text()=="Speak"||$(this).text()=="Back"||$(this).text()=="Enter")$(this).hide();
+			if($(this).text()=="Speak")$(this).hide();
 		});
 	}
-   
+
 	function removeA(arr) {
 		var what, a = arguments, L = a.length, ax;
 		while (L > 1 && arr.length) {
