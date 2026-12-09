@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=no">
+	<title>Backgammon</title>
+    <style>
+        /* === RESET & GLOBAL STYLES === */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #333;
+            color: #e0e0e0;
+            user-select: none;
+            display: flex;
+            width: 100vw;
+            flex-direction: column;
+            min-height: 100vh;
+            text-align: center;
+        }
+
+        .floating-clock {
+            position: fixed;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 48px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #9ca3af;
+            z-index: 99999;
+            pointer-events: none;
+        }
+
+        /* === CONTAINER & CONTROLS === */
+        .container,
+        #board {
+            max-width: 100vw;
+            width: 100vw;
+            margin: auto;
+        }
+
+        .controls {
+            margin: 10px 0;
+        }
+
+        .controls button {
+            margin: 0 8px;
+            padding: 10px 20px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            background-color: #28a745;
+            color: #fff;
+            transition: background-color 0.3s ease;
+        }
+
+        .controls button:hover {
+            background-color: #218838;
+        }
+
+        .turn-indicator {
+            margin: 10px 0;
+            font-size: 1.1rem;
+        }
+
+        /* === BOARD & BAR LAYOUT === */
+        /* Il layout è composto da tre aree: una colonna per il Bar di White, l’area centrale con il board (2 righe) e una colonna per il Bar di Black */
+        .board-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            z-index: 1;
+        }
+
+        #whiteBarCount {
+            position: fixed;
+            top: 40vh;
+            background-color: white;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            z-index: 2;
+        }
+
+        #blackBarCount {
+            position: fixed;
+            top: 55vh;
+            background-color: black;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            z-index: 2;
+        }
+
+        .bar-label {
+            font-size: 0.8rem;
+            margin-bottom: 4px;
+        }
+
+        .bar-checkers {
+            font-size: 1.4rem;
+            color: grey;
+        }
+
+        #boardContainer {
+            background-color: #444;
+            border: 2px solid #333;
+            padding: 4px;
+            display: block;
+            margin: 4px;
+
+        }
+
+        /* === BOARD STYLE: il board è diviso in 2 righe (top e bottom) */
+        .row {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 4px;
+
+        }
+
+        .point {
+            width: 50px;
+            height: 160px;
+            background-color: #888;
+            border: 1px solid #333;
+            margin: 1px;
+            position: relative;
+            flex-shrink: 0;
+            overflow: hidden;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .point:nth-child(6) {
+            margin-right: 20px;
+        }
+
+        .point:hover {
+            background-color: #3a3a3a;
+        }
+
+        .point-label {
+            font-size: 0.7rem;
+            color: #ccc;
+            position: absolute;
+        }
+
+        .top-label {
+            top: 2px;
+            left: 2px;
+        }
+
+        .bottom-label {
+            bottom: 2px;
+            right: 2px;
+        }
+
+        /* === CHECKER CONTAINER & CHECKERS === */
+        .checker-container {
+            width: 90%;
+            left: 50%;
+            transform: translateX(-50%);
+            position: absolute;
+        }
+
+        /* Per i punti della riga superiore, le pedine si impilano dalla cima; per quelli della riga inferiore, in ordine inverso */
+        .top-row {
+            top: 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .bottom-row {
+            bottom: 4px;
+            display: flex;
+            flex-direction: column-reverse;
+            align-items: center;
+        }
+
+        .checker {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            margin: 2px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .checker.white {
+            background-color: #fff;
+            color: #000;
+            border: 1px solid #ccc;
+        }
+
+        .checker.black {
+            background-color: #000;
+            border: 1px solid #555;
+        }
+
+        .checker-count {
+            position: absolute;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: gray;
+            width: 80%;
+            min-height: 30px;
+            text-align: center;
+            border-radius: 50%;
+        }
+
+        /* === DICE DISPLAY === */
+        #diceContainer {
+            margin: 10px 0;
+            padding: 5px;
+            font-size: 1.2rem;
+        }
+
+        .die {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            line-height: 40px;
+            border: 2px solid #fff;
+            border-radius: 5px;
+            margin: 0 5px;
+            text-align: center;
+            font-weight: bold;
+            background-color: #007BFF;
+            color: #fff;
+        }
+
+        #resultMessage {
+            min-height: 20px;
+        }
+
+        .wh {
+            position: fixed;
+            display: none;
+        }
+
+        .bl {
+            position: fixed;
+            display: none;
+        }
+
+        footer {
+            position: fixed;
+            bottom: 20px;
+            /* Afstand vanaf de onderkant (pas dit naar wens aan) */
+            left: 25px;
+            /* Afstand vanaf de linkerrand (pas dit naar wens aan) */
+
+            /* Draaipunt exact in de linkeronderhoek zetten */
+            transform-origin: bottom left;
+            transform: rotate(-90deg);
+
+            /* Gebruik 'vh' (schermhoogte) in plaats van '%' voor de lengte */
+            width: 95vh;
+
+            color: #888;
+            font-size: 14px;
+            white-space: nowrap;
+            /* Voorkomt dat tekst onbedoeld op 2 regels springt */
+            text-align: left;
+        }
+
+        level {
+            /* Of gebruik #level / level, afhankelijk van je HTML */
+            position: absolute;
+            right: 0;
+            /* Zet hem altijd strak aan het einde (bovenkant) van .sp */
+            top: 0;
+            /* Houdt hem op exact dezelfde hoogte als de rest van de tekst */
+            float: none;
+            /* Zet de oude float uit */
+        }
+
+        /* === RESPONSIVE ADJUSTMENTS === */
+
+        @media (max-width: 840px) {
+			header {width:92vh;}
+		}
+
+        @media (max-width: 900px) {
+            .point {
+                width: 40px;
+                height: 140px;
+            }
+
+            .checker,
+            .bar-checkers {
+                width: 26px;
+                height: 26px;
+                font-size: 1.2rem;
+            }
+
+            .black {
+                width: 27px;
+                height: 27px;
+            }
+
+            .checker-count {
+                font-size: 1.3rem;
+                min-height: 26px;
+            }
+
+            #diceContainer .die {
+                width: 32px;
+                height: 32px;
+                line-height: 32px;
+            }
+
+            #blackBarCount,
+            .checker .black {
+                left: 45vw;
+                width: 27px;
+                height: 27px;
+            }
+
+            #whiteBarCount {
+                left: 47vw;
+                width: 25px;
+                height: 25px;
+            }
+
+            .wh {
+                left: 685px;
+            }
+
+            .bl {
+                left: 685px;
+            }
+        }
+
+/* Standaard verborgen (op tablets, desktop en liggende telefoons) */
+#rotate-overlay {
+  display: none;
+}
+
+/* Alleen tonen op een staande telefoon (max 600px breed in portrait) */
+@media (orientation: portrait) and (max-width: 600px) {
+  #rotate-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background-color: #333333;
+    color: #888888;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .rotate-phone {
+    animation: tiltPhone 2s ease-in-out infinite;
+  }
+}
+
+@keyframes tiltPhone {
+  0%, 20% {
+    transform: rotate(0deg);
+  }
+  50%, 70% {
+    transform: rotate(-90deg);
+  }
+  90%, 100% {
+    transform: rotate(0deg);
+  }
+}
+
+    </style>
+</head>
+<body data-autohide="true">
+    <div class="container">
+
+        <span class="bar" id="whiteBar">
+            <span class="bar-checkers" id="whiteBarCount">0</span>
+        </span>
+
+        <span id="diceDisplay"></span>
+
+        <span class="bar" id="blackBar">
+            <span class="bar-checkers" id="blackBarCount">0</span>
+        </span>
+        <!-- Layout del board: Aree Bar e il Board centrale -->
+        <div class="board-wrapper">
+            <!-- Board centrale -->
+            <div id="boardContainer"></div><span class="bl">0</span><span class="wh">0</span>
+        </div>
+        <div id="resultMessage">hoi</div>
+    </div>
+    <footer>© <script>
+            document.write(new Date().getFullYear())
+        </script> Rays
+    </footer>
+	<script src="header.js"></script>
+    <script>
+        /******** GLOBAL VARIABLES & GAME STATE body:after {content:"Turn your device";font-size:32px;}.container{display:none;} ********/
+        let board = [];
+        let whiteOff = 0,
+            blackOff = 0;
+        let barWhite = 0,
+            barBlack = 0; // Checkers on the Bar
+        let currentTurn = "white"; // "white" = human, "black" = bot
+        let dice = [];
+        let movingPhase = false;
+        let gameOverFlag = false;
+
+        // DOM Elements
+        const boardContainer = document.getElementById("boardContainer");
+        const diceDisplay = document.getElementById("diceDisplay");
+        const resultMessageDiv = document.getElementById("resultMessage");
+        const diceContainer = document.getElementById("diceContainer");
+        const whiteBarCount = document.getElementById("whiteBarCount");
+        const blackBarCount = document.getElementById("blackBarCount");
+
+        function controleerScherm() {
+            whiteBarCount.style.left = boardContainer.getBoundingClientRect().width / 2 + (boardContainer.getBoundingClientRect().left) - 14 + "px"
+            blackBarCount.style.left = boardContainer.getBoundingClientRect().width / 2 + (boardContainer.getBoundingClientRect().left) - 15 + "px"
+            document.querySelector(".wh").style.left = boardContainer.getBoundingClientRect().left + boardContainer.getBoundingClientRect().width + "px"
+            document.querySelector(".bl").style.left = boardContainer.getBoundingClientRect().right + 5 + "px"
+            document.querySelector(".wh").style.top = boardContainer.getBoundingClientRect().bottom - 30 + "px"
+            document.querySelector(".bl").style.top = boardContainer.getBoundingClientRect().bottom - 22 - (boardContainer.getBoundingClientRect().height) / 2 + "px"
+
+            whiteBarCount.style.left = boardContainer.getBoundingClientRect().width / 2 + (boardContainer.getBoundingClientRect().left) - 12.5 + "px"
+            blackBarCount.style.left = boardContainer.getBoundingClientRect().width / 2 + (boardContainer.getBoundingClientRect().left) - 13 + "px"
+            whiteBarCount.style.top = "40vh";
+            blackBarCount.style.top = "55vh";
+        }
+
+        function handleVisibilityChange() {
+            if (document.hidden) {
+                // Gebruiker verliest focus / minimaliseert de app -> zet de boel op pauze
+                document.body.classList.add('page-hidden');
+            } else {
+                // Gebruiker komt weer terug -> haal de pauze eraf
+                // We wachten een fractie van een seconde zodat de browser de layout kan herstellen
+                setTimeout(() => {
+                    document.body.classList.remove('page-hidden');
+                }, 100);
+            }
+        }
+
+        // Luister naar het wisselen van tabbladen/focusverlies op de telefoon
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+
+        // 2. Koppel dezelfde functie aan beide events
+        window.addEventListener('DOMContentLoaded', controleerScherm);
+        window.addEventListener('resize', controleerScherm);
+
+        /******** INITIAL BOARD SETUP ********/
+        function initPositions() {
+            board = [];
+            for (let i = 0; i < 24; i++) {
+                board.push({
+                    color: null,
+                    count: 0
+                });
+            }
+            // White starting position:
+            board[23] = {
+                color: "white",
+                count: 2
+            }; // Point 24
+            board[12] = {
+                color: "white",
+                count: 5
+            }; // Point 13 (index 12)
+            board[7] = {
+                color: "white",
+                count: 3
+            }; // Point 8 (index 7)
+            board[5] = {
+                color: "white",
+                count: 5
+            }; // Point 6 (index 5)
+            // Black starting position:
+            board[0] = {
+                color: "black",
+                count: 2
+            }; // Point 1 (index 0)
+            board[11] = {
+                color: "black",
+                count: 5
+            }; // Point 12 (index 11)
+            board[16] = {
+                color: "black",
+                count: 3
+            }; // Point 17 (index 16)
+            board[18] = {
+                color: "black",
+                count: 5
+            }; // Point 19 (index 18)
+            whiteOff = 0;
+            blackOff = 0;
+            barWhite = 0;
+            barBlack = 0;
+            updateBarDisplay();
+        }
+
+        /******** BOARD RENDERING ********/
+        function renderBoard() {
+            boardContainer.innerHTML = "";
+            // Render top row (points 13-24: indices 12-23)
+            const topRow = document.createElement("div");
+            topRow.className = "row";
+            for (let i = 12; i < 24; i++) {
+                topRow.appendChild(createPointElement(i, true));
+            }
+            // Render bottom row (points 12-1: indices 11-0)
+            const bottomRow = document.createElement("div");
+            bottomRow.className = "row";
+            for (let i = 11; i >= 0; i--) {
+                bottomRow.appendChild(createPointElement(i, false));
+            }
+            boardContainer.appendChild(topRow);
+            boardContainer.appendChild(bottomRow);
+        }
+
+        function createPointElement(i, isTop) {
+            const pointEl = document.createElement("div");
+            pointEl.className = "point";
+            pointEl.id = `point-${i}`;
+
+            const label = document.createElement("div");
+            label.className = "point-label " + (isTop ? "top-label" : "bottom-label");
+            label.textContent = i + 1;
+            //pointEl.appendChild(label);
+
+            const checkerContainer = document.createElement("div");
+            checkerContainer.className = "checker-container " + (isTop ? "top-row" : "bottom-row");
+            const count = board[i].count;
+            if (count > 0) {
+                const maxVisible = 5;
+                const visible = Math.min(count, maxVisible);
+                for (let j = 0; j < visible; j++) {
+                    const checker = document.createElement("div");
+                    checker.className = "checker " + board[i].color;
+                    checkerContainer.appendChild(checker);
+                }
+                if (count > maxVisible) {
+                    const overlay = document.createElement("div");
+                    overlay.className = "checker-count";
+                    overlay.textContent = count;
+                    checkerContainer.appendChild(overlay);
+                }
+            }
+            pointEl.appendChild(checkerContainer);
+            pointEl.addEventListener("click", () => handlePointClick(i));
+            return pointEl;
+        }
+
+        /******** BAR DISPLAY ********/
+        function updateBarDisplay() {
+            whiteBarCount.textContent = barWhite;
+            blackBarCount.textContent = barBlack;
+            if (barWhite > 0) whiteBarCount.style.display = "block";
+            else whiteBarCount.style.display = "none";
+            if (barBlack > 0) blackBarCount.style.display = "block";
+            else blackBarCount.style.display = "none ";
+        }
+
+        function swapDice() {
+            let temp = dice[0]
+            dice[0] = dice[1]
+            dice[1] = temp
+            updateDiceDisplay()
+        }
+        /******** DICE ROLLING ********/
+        function rollDice() {
+            if (dice.length > 0) return; // Prevent re-roll during a turn
+            dice = [rollDie(), rollDie()];
+            if (dice[0] === dice[1]) {
+                dice = [dice[0], dice[0], dice[0], dice[0]];
+            }
+            updateDiceDisplay();
+            movingPhase = true;
+
+            // Se il giocatore ha checkers sul Bar, deve re-ingaggiarli per primo.
+            if (currentTurn === "white" && barWhite > 0) {
+                resultMessageDiv.textContent = "Re-enter bar first.";
+            } else if (currentTurn === "black" && barBlack > 0) {
+                //resultMessageDiv.textContent = "Bot has checkers on the Bar. Re-entering...";
+                setTimeout(botMove, 1000);
+                return;
+            } else {
+                setTimeout(function() {
+                    resultMessageDiv.textContent = "";
+                }, 1500)
+            }
+
+            if (currentTurn === "black") {
+                setTimeout(botMove, 1000);
+            }
+        }
+        wh = 0, bl = 0
+
+        function rollDie() {
+            return Math.floor(Math.random() * 6) + 1;
+        }
+
+        function updateDiceDisplay() {
+            if (currentTurn === "black") diceDisplay.style.right = "10px";
+            if (currentTurn === "white") diceDisplay.style.left = "10px";
+            if (!gameOverFlag) diceDisplay.textContent = currentTurn + " " + dice.join(", ");
+        }
+
+        /******** LEGAL MOVE CALCULATION ********/
+
+        // Se il giocatore ha pedine sul Bar, le mosse devono essere solo dal Bar.
+        function legalMovesFromBar(player) {
+
+            let moves = [];
+            if (player === "white") {
+                // White re-ingaggia sui punti 24-19 (indices 23 - 18)
+                dice.forEach((d) => {
+                    let dest = 24 - d; // d=1 -> dest 23, d=6 -> dest 18
+                    if (dest < 18 || dest > 23) return;
+                    let target = board[dest];
+                    // Re-ingaggio consentito se il punto è vuoto, contiene pedine white, oppure contiene 1 black (colpibile)
+                    if (target.color === null || target.color === "white" || (target.color === "black" && target.count === 1))
+                        moves.push({
+                            start: "bar",
+                            end: dest,
+                            die: d
+                        });
+                });
+            } else {
+                // Black re-ingaggia sui punti 1-6 (indices 0-5)
+                dice.forEach((d) => {
+                    let dest = d - 1; // d=1 -> dest 0, d=6 -> dest 5
+                    if (dest < 0 || dest > 5) return;
+                    let target = board[dest];
+                    if (target.color === null || target.color === "black" || (target.color === "white" && target.count === 1))
+                        moves.push({
+                            start: "bar",
+                            end: dest,
+                            die: d
+                        });
+                });
+            }
+            return moves;
+        }
+
+        // Calcola le mosse legali da un punto (se il giocatore non ha checkers sul Bar)
+        function legalMovesForPoint(i, player) {
+            let moves = [];
+            // Se il giocatore ha pedine sul Bar, non può muovere da altri punti.
+            if ((player === "white" && barWhite > 0) || (player === "black" && barBlack > 0)) return moves;
+            if (board[i].color !== player || board[i].count <= 0) return moves;
+            dice.forEach((d) => {
+                let dest;
+                if (player === "white") {
+
+                    dest = i - d;
+                    if (dest < 0 && canBearOff("white") && noMore(i, d, player)) {
+                        dest = -1;
+                    }
+                } else {
+                    dest = i + d;
+                    if (dest > 23 && canBearOff("black") && noMore(i, d, player)) {
+                        dest = 24;
+                    }
+                }
+
+                var offboard;
+                if ((dest === -1 || dest === 24) && canBearOff(player)) {
+                    moves.push({
+                        start: i,
+                        end: dest,
+                        die: d
+                    });
+                } else if (dest >= 0 && dest < 24) {
+                    // Consentito se il punto è vuoto, occupato dal giocatore o se contiene 1 checker avversario (blot) da colpire.
+                    if (board[dest].color === null || board[dest].color === player || (board[dest].color !== player && board[dest].count === 1))
+                        moves.push({
+                            start: i,
+                            end: dest,
+                            die: d
+                        });
+                }
+            });
+
+            return moves;
+        }
+
+        // Bearing off è consentito se tutte le pedine sono nella home board:
+        // Per White: punti 1-6 (indices 0-5); per Black: punti 19-24 (indices 18-23)
+        function canBearOff(player) {
+            if (player === "white") {
+                for (let i = 6; i < 24; i++) {
+                    if (board[i].color === "white") return false;
+                }
+            } else {
+                for (let i = 0; i < 18; i++) {
+                    if (board[i].color === "black") return false;
+                }
+            }
+            return true;
+        }
+
+        function noMore(n, x, player) {
+            if (player === "white") {
+                if (n == x) return true;
+                for (let i = 0; i < 7; i++) {
+                    if (i > n && board[i].color === "white") {
+                        return false;
+                    }
+                }
+            } else if (player === "black") {
+                if (n == x) return true;
+                for (let i = 23; i > 18; i--) {
+                    if (i > n && board[i].color === "black") {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+        /******** MOVE EXECUTION ********/
+        function executeMove(move, player) {
+            // Se la mossa proviene dalla Bar:
+            if (move.start === "bar") {
+                if (player === "white") {
+                    barWhite--;
+                } else {
+                    barBlack--;
+                }
+                updateBarDisplay();
+            } else {
+                board[move.start].count--;
+                if (board[move.start].count === 0) {
+                    board[move.start].color = null;
+                }
+            }
+            // Bearing off: destinazione -1 (White) o 24 (Black)
+            if ((move.end === -1 && player === "white") || (move.end === 24 && player === "black")) {
+                if (player === "white") {
+                    whiteOff++;
+                    offboard = document.querySelector(".wh")
+                    offboard.textContent = whiteOff
+                    if (offboard.style.display = "none") offboard.style.display = "block"
+                } else {
+                    blackOff++;
+                    offboard = document.querySelector(".bl")
+                    offboard.textContent = blackOff
+                    if (offboard.style.display = "none") offboard.style.display = "block"
+                }
+            } else {
+                // Se il punto destinazione contiene un solo checker avversario, lo colpisci e lo manderai sul Bar.
+                if (board[move.end].color !== player && board[move.end].color !== null && board[move.end].count === 1) {
+                    if (player === "white") {
+                        barBlack++;
+                    } else {
+                        barWhite++;
+                    }
+                    updateBarDisplay();
+                    board[move.end].color = player;
+                    board[move.end].count = 1;
+                } else {
+                    if (board[move.end].color === player || board[move.end].color === null) {
+                        board[move.end].color = player;
+                        board[move.end].count++;
+                    }
+                }
+            }
+            // Rimuovi il dado usato (la prima occorrenza del valore)
+            let idx = dice.indexOf(move.die);
+            if (idx !== -1) {
+                dice.splice(idx, 1);
+            }
+            updateDiceDisplay();
+            renderBoard();
+            checkWinCondition();
+        }
+
+        /******** PLAYER MOVE HANDLING ********/
+        function handlePointClick(i) {
+            resultMessageDiv.textContent = ""
+            if (gameOverFlag || currentTurn !== "white" || !movingPhase) return;
+            // Se ha checkers sul Bar, il giocatore deve re-ingaggiarli per primo.
+            if (barWhite > 0) {
+                handleBarMove("white");
+                return;
+            }
+            if (board[i].color !== "white" || board[i].count <= 0) return;
+            let moves = legalMovesForPoint(i, "white");
+            if (moves.length === 0) {
+                resultMessageDiv.textContent = "Invalid selection";
+                console.log(anyLegalMoves("white"))
+                if (!anyLegalMoves("white")) setTimeout(switchTurn, 1000); //new
+                return;
+            }
+            let chosenMove;
+            if (moves.length >= 2) {
+                chosenMove = moves[0];
+            } else {
+                const options = moves.map(m => m.die).join(", ");
+                let chosenDie = parseInt(options.substr(-1))
+                chosenMove = moves.find(m => m.die === chosenDie);
+                if (!chosenMove) {
+                    resultMessageDiv.textContent = "Invalid selection at all.";
+                    return;
+                }
+            }
+            //console.log(chosenMove)
+            executeMove(chosenMove, "white");
+            if (dice.length > 0 && (barWhite > 0 || anyLegalMoves("white"))) {
+                //resultMessageDiv.textContent = "Your turn: continue moving.";
+            } else {
+                movingPhase = false;
+                setTimeout(switchTurn, 1000);
+            }
+        }
+
+        // Gestione delle mosse dal Bar per il giocatore (o Bot)
+        function handleBarMove(player) {
+            resultMessageDiv.textContent = ""
+            let moves = legalMovesFromBar(player);
+            if (moves.length === 0) {
+                resultMessageDiv.textContent = "You lose your turn.";
+                movingPhase = false;
+                setTimeout(switchTurn, 1000);
+                return;
+            }
+            let chosenMove;
+            if (moves.length === 1) {
+                //resultMessageDiv.textContent = "moves.length 1";
+                chosenMove = moves[0];
+            } else {
+                //resultMessageDiv.textContent = "anders...";
+                const options = moves.map(m => m.die).join(", ");
+                let chosenDie = parseInt(options.substr(0, 1))
+                chosenMove = moves.find(m => m.die === chosenDie);
+                if (!chosenMove) {
+                    resultMessageDiv.textContent = "Invalid selection not chosenMove.";
+                    return;
+                }
+            }
+            executeMove(chosenMove, player);
+            if (player == "white") barColor = barWhite
+            else barColor = barblack
+            if (dice.length > 0 && (legalMovesFromBar(player).length > 0) || (anyLegalMoves(player) && barColor == 0)) {
+                resultMessageDiv.textContent = "Continue.";
+            } else {
+                movingPhase = false;
+                setTimeout(switchTurn, 1000);
+            }
+        }
+
+        function anyLegalMoves(player) {
+            if (player === "white" && barWhite > 0) {
+                return legalMovesFromBar("white").length > 0;
+            }
+            if (player === "black" && barBlack > 0) {
+                return legalMovesFromBar("black").length > 0;
+            }
+            for (let i = 0; i < 24; i++) {
+                if (board[i].color === player && legalMovesForPoint(i, player).length > 0) return true;
+            }
+            return false;
+        }
+
+        /******** BOT MOVE HANDLING ********/
+/******** BOT MOVE HANDLING ********/
+function evaluateBotMove(move) {
+    let score = 0;
+    let from = move.from !== undefined ? move.from : (move.start !== undefined ? move.start : -1);
+    let to = move.to !== undefined ? move.to : (move.end !== undefined ? move.end : (move.target !== undefined ? move.target : -1));
+
+    // Bepaal looprichting van zwart (true = van 0 naar 23, false = van 23 naar 0)
+    let movesForward = (from >= 0 && to >= 0 && to < 24) ? (to > from) : (from > 12);
+
+    // 1. Uitspelen (Bearing off) heeft altijd voorrang als het mag
+    if (to === -1 || to === 24 || to === "off" || move.bearOff) {
+        score += 110;
+        if (from >= 0 && from < 24 && board[from].count === 1) score += 20;
+        return score;
+    }
+
+    if (to >= 0 && to < 24) {
+        let dest = board[to];
+
+        // Bereken hoe dicht 'to' bij het einde van het bord ligt (0 = diepste thuisvak, 23 = verste achterin)
+        let distFromHome = movesForward ? (23 - to) : to;
+        let distFromStart = movesForward ? from : (23 - from);
+
+        // 2. Slaan van een losse witte steen (Hit)
+        if (dest.color === "white" && dest.count === 1) {
+            score += 130;
+        }
+
+        // 3. Een nieuw veilig punt maken (2 stenen op één vak)
+        if (dest.color === "black" && dest.count === 1) {
+            score += 90;
+            // Bonus voor de belangrijkste blokkadepunten (het 5-, 6- en 7-punt, oftewel distFromHome 4, 5, 6)
+            if (distFromHome >= 4 && distFromHome <= 7) score += 35;
+        }
+
+        // 4. Voorkom het "doodspelen" op de onderste thuisvakken (distFromHome 0, 1 of 2)
+        if (distFromHome <= 2 && from >= 0) {
+            let fromDist = movesForward ? (23 - from) : from;
+            // Als de steen al veilig in het thuisvak stond (fromDist <= 5) en alleen maar dieper kruipt: flinke straf!
+            if (fromDist <= 5) {
+                score -= 65;
+            }
+        }
+
+        // 5. Aansluiten op een bestaande stapel
+        if (dest.color === "black" && dest.count >= 2) {
+            score += 10;
+            if (dest.count >= 4) score -= 25; // Voorkom hoge torens op één punt
+        }
+
+        // 6. Losse steen achterlaten op een leeg vak (Blot)
+        if (dest.count === 0) {
+            score -= 40;
+            let inDanger = false;
+            for (let d = 1; d <= 6; d++) {
+                // Wit loopt in de tegenovergestelde richting van zwart
+                let enemyPos = movesForward ? (to + d) : (to - d);
+                if (enemyPos >= 0 && enemyPos < 24 && board[enemyPos].color === "white" && board[enemyPos].count > 0) {
+                    inDanger = true;
+                }
+            }
+            if (inDanger) score -= 55;
+        }
+
+        // 7. Gevolgen voor het vertrekpunt (from) en achterblijvers naar voren halen
+        if (from >= 0 && from < 24) {
+            if (board[from].count === 2) score -= 45; // Veilig punt niet zomaar opbreken
+            if (board[from].count === 1) score += 35; // Losse steen redden
+
+            // Hoe verder achterin de steen nog staat, hoe liever de bot ermee loopt (zodat hoge worpen benut worden)
+            if (distFromStart <= 8) {
+                score += 35;
+            }
+        }
+    }
+
+    score += Math.random() * 4;
+    return score;
+}
+
+
+function chooseBestBotMove(moves) {
+    let bestMove = moves[0];
+    let bestScore = -9999;
+    for (let m of moves) {
+        let s = evaluateBotMove(m);
+        if (s > bestScore) {
+            bestScore = s;
+            bestMove = m;
+        }
+    }
+    return bestMove;
+}
+
+function botMove() {
+    if (currentTurn !== "black" || gameOverFlag) return;
+    if (dice.length === 0) rollDice();
+
+    // Als de Bot stenen op de Bar heeft, moet hij die eerst terugbrengen:
+    if (barBlack > 0) {
+        let moves = legalMovesFromBar("black");
+        if (moves.length === 0) {
+            movingPhase = false;
+            setTimeout(switchTurn, 1000);
+            return;
+        }
+        let chosenMove = chooseBestBotMove(moves);
+        setTimeout(() => {
+            executeMove(chosenMove, "black");
+            if (dice.length > 0 && legalMovesFromBar("black").length > 0) {
+                botMove();
+            } else {
+                movingPhase = false;
+                switchTurn();
+            }
+        }, 800);
+        return;
+    }
+
+    // Verzamel alle geldige zetten op het bord voor de Bot:
+    let moves = [];
+    for (let i = 0; i < 24; i++) {
+        if (board[i].color === "black")
+            moves = moves.concat(legalMovesForPoint(i, "black"));
+    }
+    if (moves.length === 0) {
+        movingPhase = false;
+        setTimeout(switchTurn, 1000);
+        return;
+    }
+
+    let chosenMove = chooseBestBotMove(moves);
+    setTimeout(() => {
+        executeMove(chosenMove, "black");
+        if (dice.length > 0 && anyLegalMoves("black")) {
+            botMove();
+        } else {
+            movingPhase = false;
+            switchTurn();
+        }
+    }, 800);
+}
+
+        /******** TURN SWITCHING & WIN CONDITION ********/
+        function switchTurn() {
+
+            currentTurn = (currentTurn === "white") ? "black" : "white";
+
+            dice = [];
+            updateDiceDisplay();
+            if (!gameOverFlag) rollDice();
+        }
+
+        function checkWinCondition() {
+            if (whiteOff >= 15) {
+                diceDisplay.textContent = "Congratulations! You win!";
+                document.querySelector(".wh").innerHTML += "&#10003;"
+                gameOverFlag = true;
+                movingPhase = false;
+                setTimeout(() => {
+                    newGame()
+                }, 2000);
+            }
+            if (blackOff >= 15) {
+                diceDisplay.textContent = "Game Over! The bot wins!";
+                document.querySelector(".bl").innerHTML += "&#10003;"
+                gameOverFlag = true;
+                movingPhase = false;
+                setTimeout(() => {
+                    newGame()
+                }, 2000);
+            }
+        }
+
+        /******** NEW GAME INITIALIZATION ********/
+        function newGame() {
+            document.querySelector(".wh").style.display = "none"
+            document.querySelector(".bl").style.display = "none"
+            gameOverFlag = false;
+            if (Math.floor(Math.random() * 2) == 1) currentTurn = "white";
+            else currentTurn = "black";
+
+            dice = [];
+            whiteOff = 0;
+            blackOff = 0;
+            resultMessageDiv.textContent = currentTurn.charAt(0).toUpperCase() + currentTurn.slice(1) + " begins";
+            initPositions();
+            renderBoard();
+            updateDiceDisplay();
+            rollDice();
+        }
+
+        /******** BUTTON EVENT LISTENERS ********/
+        diceDisplay.addEventListener("click", () => {
+            swapDice()
+            //if (!movingPhase && currentTurn === "white" && !gameOverFlag) rollDice();
+        });
+
+
+        document.querySelector('header').addEventListener("click", function() {
+            if (resultMessageDiv.textContent == "Invalid selection") switchTurn()
+			else newGame()
+        });
+        newGame();
+        navigator.getBattery().then((battery) => {
+            function updateAllBatteryInfo() {
+                updateLevelInfo();
+            }
+            updateAllBatteryInfo();
+
+            function updateAllBatteryInfo() {
+                updateLevelInfo();
+            }
+            updateAllBatteryInfo();
+
+            battery.addEventListener("levelchange", () => {
+                updateLevelInfo();
+            });
+
+            function updateLevelInfo() {
+                document.querySelector("level").innerHTML = ` ⚡ ${Math.round(battery.level * 100)}% `
+            }
+        })
+    </script>
+    <div id="rotate-overlay">
+  <svg class="rotate-phone" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#888888" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="6" y="3" width="12" height="18" rx="2" ry="2" />
+    <line x1="12" y1="18" x2="12.01" y2="18" stroke-width="2" />
+  </svg>
+  <p>Rotate your device</p>
+</div>
+
+</body>
+
+</html>
