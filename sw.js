@@ -19,6 +19,9 @@ const BESTANDEN = [
   'minesweeper.html',
   'slider.html',
   'hangman.html',
+  'backgammon.html',
+  'wordle.html',
+  'mastermind.html',
   'Build/sudoku.png',
   'Build/yahtzee.png',
   'Build/tectonic.png',
@@ -30,7 +33,7 @@ const BESTANDEN = [
   'Build/style.css',
   'Build/main.js',
   'Build/main.css',
-  'Buildslide.js',
+  'Build/slide.js',
   'Build/jquery-3.6.1.js'
   
 
