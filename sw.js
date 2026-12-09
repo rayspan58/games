@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rayspan-games-auto-v5';
+const CACHE_NAME = 'rayspan-games-auto-v6';
 const API_URL = 'https://github.com';
 
 // Vul hier al je bestanden in (vergeet de komma aan het einde van elke regel niet)
